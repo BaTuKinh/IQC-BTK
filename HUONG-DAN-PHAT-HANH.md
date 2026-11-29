@@ -13,9 +13,12 @@ Thư mục **PHAT-HANH** chỉ gồm các file người dùng cần:
 
 | File | Vai trò |
 |---|---|
-| `index.html` | Phần mềm |
+| `index.html` | Trang chủ phòng xét nghiệm |
+| `app.html` | Phần mềm |
+| `demo.html` | Trang chủ bản dùng thử |
 | `sw.js`, `manifest.webmanifest`, các `icon-*.png`, `apple-touch-icon.png` | Chạy offline, cài lên màn hình chính |
-| `gioi-thieu.html`, `tac-gia.jpg` | Trang giới thiệu |
+| `gioi-thieu.html` | Chuyển hướng sang demo.html (giữ cho link cũ) |
+| `tac-gia.jpg` | Ảnh tác giả |
 | `demo.json` | Dữ liệu mẫu cho bản dùng thử |
 | `version.json` | Số phiên bản, để máy người dùng biết có bản mới |
 | `mau-nhap-noi-kiem.xlsx` | File Excel mẫu nhập nội kiểm |
@@ -25,7 +28,7 @@ Thư mục **PHAT-HANH** chỉ gồm các file người dùng cần:
 
 ## Mỗi lần có phiên bản mới
 1. Tạo phiên bản mới như vẫn làm (thư mục `<ngày-giờ>-vX.Y-…`). Trong đó:
-   - `index.html` có `APP_VER='X.Y'`;
+   - `app.html` có `APP_VER='X.Y'`;
    - `sw.js` có `CACHE='iqc-shell-vX-Y'`;
    - `version.json` có `{"v":"X.Y","note":"tóm tắt thay đổi"}`.
 2. Chạy script, từ thư mục `IQC-BTK`:
