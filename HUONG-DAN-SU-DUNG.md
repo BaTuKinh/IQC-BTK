@@ -65,3 +65,8 @@ Vào phần mềm → **Dữ liệu** → **Thoát vai trò trên máy này** (N
 - **"không đồng bộ được: HTTP 401":** token hết hạn hoặc đã bị xóa. Tạo token mới, gửi lại link.
 - **"HTTP 404":** sai tên repo dữ liệu, hoặc token không được cấp quyền cho repo đó.
 - **Có thông báo "Có phiên bản mới":** bấm **Cập nhật ngay**. Dữ liệu không bị ảnh hưởng.
+
+## Hướng dẫn PDF theo vai trò
+Quản lý giữ 4 file PDF có hình minh họa (trong thư mục phiên bản trên máy, `huong-dan/`) và gửi riêng cho từng người cùng link thiết lập: quản lý, nhân viên nội kiểm, chỉ xem, dùng thử.
+
+Trên web chỉ công khai bản dùng thử: `https://batukinh.github.io/IQC-BTK/huong-dan/` (link **Hướng dẫn sử dụng** ở chân trang chủ).

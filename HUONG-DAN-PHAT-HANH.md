@@ -19,6 +19,7 @@ Thư mục **PHAT-HANH** chỉ gồm các file người dùng cần:
 | `sw.js`, `manifest.webmanifest`, các `icon-*.png`, `apple-touch-icon.png` | Chạy offline, cài lên màn hình chính |
 | `gioi-thieu.html` | Chuyển hướng sang demo.html (giữ cho link cũ) |
 | `tac-gia.jpg` | Ảnh tác giả |
+| `huong-dan/` (`index.html` + 4 file `HDSD-*.pdf`) | Hướng dẫn sử dụng PDF theo vai trò, mở từ chân trang chủ |
 | `demo.json` | Dữ liệu mẫu cho bản dùng thử |
 | `version.json` | Số phiên bản, để máy người dùng biết có bản mới |
 | `mau-nhap-noi-kiem.xlsx` | File Excel mẫu nhập nội kiểm |

@@ -147,9 +147,14 @@ h2{font-size:clamp(26px,3.4vw,36px);line-height:1.2;letter-spacing:-.02em;margin
 .final{text-align:center;padding:72px 0 80px}
 .final .box{background:linear-gradient(140deg,var(--accent),var(--accent2));color:#fff;border-radius:28px;padding:48px 24px;box-shadow:var(--sh2)}
 .final h2{color:#fff;margin:0 0 10px}.final p{margin:0 auto 24px;max-width:560px;color:rgba(255,255,255,.9);font-size:17px}
-.final .btn.pri{background:#fff;color:#0f3f8f;box-shadow:0 8px 22px rgba(0,0,0,.18)}
-.final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}.final .btn.ghost:hover{border-color:#fff;color:#fff}
-.final .cta{justify-content:center}
+.final .cta{justify-content:center;gap:14px;margin-top:6px}
+.fbtn{display:flex;align-items:center;gap:12px;width:262px;padding:14px 18px;border-radius:16px;background:#fff;color:#0f2f66;text-decoration:none;text-align:left;box-shadow:0 8px 22px rgba(0,0,0,.16);transition:transform .15s ease,box-shadow .2s ease}
+.fbtn:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.22)}.fbtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.fbtn .gi{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;flex:none}.fbtn.iqc .gi{background:linear-gradient(140deg,#1d5fd1,#3d7be0)}.fbtn.eqa .gi{background:linear-gradient(140deg,#0e8fa8,#11805b)}
+.fbtn b{display:block;font-size:17px}.fbtn small{display:block;font-size:13px;color:#5a6b85}.fbtn .ga{margin-left:auto;color:#8a98ad}
+.final p{text-wrap:balance}
+.fl{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center}.fl a{color:var(--ink2);font-weight:600;text-decoration:none}.fl a:hover{color:var(--accent);text-decoration:underline}
+@media(max-width:560px){.fbtn{min-width:0;width:100%}}
 
 footer{border-top:1px solid var(--line);padding:26px 0 34px;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;gap:10px 24px;flex-wrap:wrap;align-items:center;justify-content:space-between}
@@ -347,7 +352,7 @@ footer b{color:var(--ink2)}
   <div class="box rv">
    <h2>Sẵn sàng thử?</h2>
    <p>Bản dùng thử có sẵn thiết bị, chương trình ngoại kiểm ví dụ và lịch ngoại kiểm chung. Mọi thay đổi chỉ lưu trên máy bạn.</p>
-   <div class="cta"><a class="btn pri" href="app.html?demo&zone=iqc">Vào Nội kiểm</a><a class="btn ghost" href="app.html?demo&zone=eqa">Vào Ngoại kiểm</a></div>
+   <div class="cta"><a class="fbtn iqc" href="app.html?demo&zone=iqc"><span class="gi"><svg class="i"><use href="#i-chart"/></svg></span><span><b>Vào Nội kiểm</b><small>Nhập QC, biểu đồ, Westgard</small></span><svg class="i ga"><use href="#i-arrow"/></svg></a><a class="fbtn eqa" href="app.html?demo&zone=eqa"><span class="gi"><svg class="i"><use href="#i-target"/></svg></span><span><b>Vào Ngoại kiểm</b><small>Kết quả, đánh giá, lịch</small></span><svg class="i ga"><use href="#i-arrow"/></svg></a></div>
   </div>
  </div>
 </section>
@@ -356,7 +361,7 @@ footer b{color:var(--ink2)}
 <footer>
  <div class="wrap">
   <span>© 2026 <b>Bá Tử Kinh | Tường Vi</b>. Bảo lưu mọi quyền.</span>
-  <span>QC xét nghiệm · nội kiểm · ngoại kiểm</span>
+  <nav class="fl" aria-label="Liên kết chân trang"><a href="huong-dan/HDSD-4-dung-thu.pdf" target="_blank" rel="noopener">Hướng dẫn dùng thử (PDF)</a><span id="fver"></span></nav>
  </div>
 </footer>
 
@@ -366,5 +371,6 @@ footer b{color:var(--ink2)}
  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});
  els.forEach(e=>io.observe(e))})();
 </script>
+<script>fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{const e=document.getElementById('fver');if(e&&j.v)e.textContent='Phiên bản '+j.v}).catch(()=>{})</script>
 </body>
 </html>
