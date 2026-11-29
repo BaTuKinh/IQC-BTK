@@ -46,6 +46,10 @@ Tác giả: **Bá Tử Kinh | Tường Vi**.
 2. Dán **token đọc-ghi** để có link **Quản lý** và link **Nhân viên nội kiểm**. Dán **token chỉ đọc** để có link **Chỉ xem**.
 3. Bấm **Sao chép** link tương ứng rồi gửi trong nội bộ. Link dùng thử và link trang chủ không cần token.
 
+Từ v9.6 link ngắn gọn, dạng `https://batukinh.github.io/IQC-BTK/#nk=<token>&r=BaTuKinh/IQC-BTK-data` (`ql` = quản lý, `nk` = nhân viên nội kiểm, `xem` = chỉ xem). Link cũ (`#vai=…&c=…`, `#xem=…`) vẫn dùng được.
+
+> Không dùng dịch vụ rút gọn link công cộng (bit.ly, tinyurl…): link chứa token, đưa qua đó là để lộ token cho bên ngoài.
+
 Người nhận mở link **một lần**. Máy họ được thiết lập vai trò, rồi tự chuyển về **trang chủ** (có huy hiệu vai trò). Từ đó chỉ cần mở trang chủ và bấm **Nội kiểm** hoặc **Ngoại kiểm**. Trên điện thoại: Chia sẻ → **Thêm vào Màn hình chính**.
 
 > Link 1–3 chứa token. Ai có link đều dùng được với quyền tương ứng, nên chỉ gửi trong nội bộ. Thu hồi: xóa token trên GitHub, tạo token mới, gửi lại link cho những người còn lại.

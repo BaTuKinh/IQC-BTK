@@ -362,7 +362,7 @@ footer b{color:var(--ink2)}
 
 <script>
 /* link thiết lập vai trò cũ (#xem=, #vai=) và ?demo: chuyển đúng trang */
-(function(){var h=location.hash;if(/[#&](xem|vai)=/.test(h)){location.replace('app.html'+h);return}if(/[?&]demo\b/.test(location.search)){location.replace('demo.html');return}
+(function(){var h=location.hash;if(/[#&](xem|vai|ql|nk)=/.test(h)){location.replace('app.html'+h);return}if(/[?&]demo\b/.test(location.search)){location.replace('demo.html');return}
  try{var m=localStorage.getItem('iqc.mode'),g=JSON.parse(localStorage.getItem('iqc.gh')||'{}'),d=JSON.parse(localStorage.getItem('iqc.v1')||'null'),w=document.getElementById('who');
   var role=m==='staff'?'Nhân viên nội kiểm':m==='view'?'Chỉ xem':g.repo&&g.token?'Quản lý':'';
   var html='';
