@@ -546,7 +546,7 @@ table.hm th[scope=row]{text-transform:none;letter-spacing:0;font-size:13px;color
 .cd{display:inline-block;min-width:24px;padding:1px 4px;margin:1px;border-radius:6px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}.cd.send{background:var(--accent-soft);color:var(--accent)}.cd.due{background:var(--warn-soft);color:var(--warn)}.cd.done{background:var(--ok-soft);color:var(--ok)}.cd.over{background:var(--fail-soft);color:var(--fail)}.cd.past{opacity:.6}
 .calleg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mute);margin-top:10px}
 .cpl h3{font-size:13px;margin:12px 0 4px;color:var(--mute)}.cpi{display:flex;gap:8px;align-items:center;padding:5px 2px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
-.cgw{padding:0;overflow:hidden}.cgt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px 10px}.cgt h2{margin:0;font-size:24px;font-weight:750;letter-spacing:-.02em}.cgt h2 span{font-weight:400;color:var(--mute)}.cgt button{min-height:34px}
+.cgw{padding:0;overflow:visible}@supports(overflow:clip){.cgw{overflow:clip}}.cgw>.cgt{position:sticky;top:var(--hh);z-index:6;background:var(--card);border-bottom:1px solid var(--line2);border-radius:var(--r) var(--r) 0 0}.cgt+.cag{padding-top:12px}.cgt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px 10px}.cgt h2{margin:0;font-size:24px;font-weight:750;letter-spacing:-.02em}.cgt h2 span{font-weight:400;color:var(--mute)}.cgt button{min-height:34px}
 .cgh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line2);font-size:12.5px;font-weight:600;color:var(--mute)}.cgh span{text-align:right;padding:4px 8px}
 .cwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);min-height:96px}
 .cday{grid-row:1/-1;border-left:1px solid var(--line);text-align:right;padding:4px 8px 0;font-size:14px;font-variant-numeric:tabular-nums}.cday:first-child{border-left:0}.cday.we{background:var(--soft)}.cday.out .dn{color:var(--mute);opacity:.6}
@@ -574,7 +574,7 @@ table.hm2 td.dim{opacity:.28}.fltinfo{margin:10px 0 0;padding:8px 12px;border-ra
 .hm2 .hc{display:flex;align-items:center;justify-content:center;height:28px;padding:0 2px;margin:0 auto;max-width:84px}.hm2 .hc .hsub{display:none}
 .hm2 td.stt{width:34px}
 .cag{display:grid;grid-template-columns:272px minmax(0,1fr);gap:16px;padding:0 16px 16px;align-items:start}
-.cmini{position:sticky;top:calc(var(--hh) + 12px);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.cmini{position:sticky;top:calc(var(--hh) + var(--cgth,58px) + 12px);border:1px solid var(--line);border-radius:var(--r);padding:10px}
 .cmh,.cmg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.cmh span{font-size:12px;font-weight:650;color:var(--mute);text-align:center;padding-bottom:4px}
 .cmd{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;min-height:0;height:40px;padding:3px 0;border:0;border-radius:8px;background:transparent;box-shadow:none;font-size:12.5px;font-weight:500}
 .cmd:hover{background:var(--soft)}.cmd.we{color:var(--mute)}.cmd.out .dn{color:var(--mute);opacity:.6}.cmd.today .dn{background:var(--fail);color:#fff;border-radius:99px;padding:0 5px;font-weight:700}
@@ -582,7 +582,7 @@ table.hm2 td.dim{opacity:.28}.fltinfo{margin:10px 0 0;padding:8px 12px;border-ra
 .cmc.send{background:var(--accent)}.cmc.due{background:var(--warn)}.cmc.done{background:var(--ok)}.cmc.over{background:var(--fail)}
 .cml{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:12px;color:var(--mute)}.cml span{display:inline-flex;align-items:center;gap:4px}.cml .cmc{min-width:10px;height:10px;padding:0}
 .cwks{display:grid;gap:12px;min-width:0}
-.cwkc{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;scroll-margin-top:calc(var(--hh) + 12px);transition:box-shadow .3s}.cwkc.cur{box-shadow:0 0 0 2px var(--accent)}.cwkc.past{opacity:.75}.cwkc.flash{box-shadow:0 0 0 3px var(--warn)}
+.cwkc{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;scroll-margin-top:calc(var(--cgth,58px) - 44px);transition:box-shadow .3s}.cwkc.cur{box-shadow:0 0 0 2px var(--accent)}.cwkc.past{opacity:.75}.cwkc.flash{box-shadow:0 0 0 3px var(--warn)}
 .cwh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;margin-bottom:4px}.cwh b{font-size:14.5px}
 .cgrp{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;padding:10px 0 8px;border-top:1px solid var(--line)}
 .cgl{display:flex;flex-direction:column;gap:4px;align-items:flex-start;font-size:13px}.cgd{font-weight:700;font-size:13.5px;font-variant-numeric:tabular-nums}.cgp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cgs{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cgl button{min-height:28px;padding:2px 8px;font-size:12px}
@@ -689,7 +689,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='10.0';
+const APP_VER='10.1';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]vai=(ql|nk|xem)&c=([^&]+)/),c=null,role=null;
     const dec=v=>JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(v)))));
@@ -2971,6 +2971,7 @@ function calAgenda(ev,t){const U=UI.cal,m0=calMonth0(ev,t),M=new Date(m0),mo=M.g
       wk+=`<div class="cgrp ${e.kind} ${sw}"><div class="cgl"><div class="cgd">${e.e>e.d?`${wd(e.d)} → ${wd(e.e)}`:wd(e.d)}</div><div class="cgp"><b>${esc(e.prov)}</b> <span class="ck ${e.kind}">${CALK[e.kind]}</span></div><div class="cgs">${left}${g.length>1?` <span class="muted">${ndn}/${g.length} xong</span>`:''}</div>${g.length>1&&ndn<g.length?`<button class="sm ghost" data-act="calGrpDone" data-id="${esc(g.map(x=>x.id).join('~'))}">${I('check')} Xong cả nhóm</button>`:''}</div>
         <div class="cgc">${g.map(x=>{const s=calSt(x,t);return `<button class="cchip ${x.kind} ${s}" data-act="calEv" data-id="${esc(x.id)}" title="${esc(`${x.code} ${x.name} · ${x.prov} · ${x.kind==='send'?'lần gửi':'đợt'} ${x.round}${x.note?' · '+x.note:''}`)}">${s==='done'?I('check'):''}<span>${esc(x.name)}</span><b>${esc(String(calRd(x)))}</b></button>`}).join('')}</div></div>`});
     wk+='</section>'}
+  requestAnimationFrame(()=>{const g=document.querySelector('.cgw>.cgt');if(g)document.documentElement.style.setProperty('--cgth',g.offsetHeight+'px')});
   return `<div class="card cgw">${head}<div class="cag">${mini}<div class="cwks">${wk}</div></div></div>`}
 function calGrpDlg(ids){const S=new Set(String(ids).split('~')),t=today0(),L=calEvents().filter(e=>S.has(e.id));if(!L.length)return;const e=L[0];
   modal(`${e.prov} · ${L.length} ${e.kind==='send'?'lần nhận mẫu':'đợt'} · ${calRange(e)}`,L.map(x=>calRow(x,t)).join('')+`<p class="muted" style="margin:10px 0 0">Các đợt cùng đơn vị và cùng khoảng ngày được gộp thành một thanh khi tuần có nhiều mốc. Bấm <b>Mở rộng</b> ở đầu lịch để xem từng thanh riêng.</p>`,async()=>{const c=CAL();L.forEach(x=>{if(!c.done[x.id])c.done[x.id]=Date.now()});save();render()},{wide:true,saveLabel:'Đánh dấu tất cả đã xong'})}
