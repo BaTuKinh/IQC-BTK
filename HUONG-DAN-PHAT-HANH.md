@@ -20,6 +20,7 @@ Thư mục **PHAT-HANH** chỉ gồm các file người dùng cần:
 | `gioi-thieu.html` | Chuyển hướng sang demo.html (giữ cho link cũ) |
 | `tac-gia.jpg` | Ảnh tác giả |
 | `huong-dan/` (`index.html` + 4 file `HDSD-*.pdf`) | Hướng dẫn sử dụng PDF theo vai trò, mở từ chân trang chủ |
+| `lich.html` | Trang lịch ngoại kiểm công khai (mở `app.html?lich`) |
 | `demo.json` | Dữ liệu mẫu cho bản dùng thử |
 | `version.json` | Số phiên bản, để máy người dùng biết có bản mới |
 | `mau-nhap-noi-kiem.xlsx` | File Excel mẫu nhập nội kiểm |

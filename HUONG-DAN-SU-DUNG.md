@@ -70,3 +70,10 @@ Vào phần mềm → **Dữ liệu** → **Thoát vai trò trên máy này** (N
 Quản lý giữ 4 file PDF có hình minh họa (trong thư mục phiên bản trên máy, `huong-dan/`) và gửi riêng cho từng người cùng link thiết lập: quản lý, nhân viên nội kiểm, chỉ xem, dùng thử.
 
 Trên web chỉ công khai bản dùng thử: `https://batukinh.github.io/IQC-BTK/huong-dan/` (link **Hướng dẫn sử dụng** ở chân trang chủ).
+
+## Lịch ngoại kiểm công khai
+`https://batukinh.github.io/IQC-BTK/lich.html`: chỉ có lịch chung (TTKCXN TP.HCM, RIQAS), không có dữ liệu của khoa, không cần token. Gửi cho ai cũng được.
+- Người xem: xem theo tháng, dạng lưới, danh sách hoặc cả năm; lọc, tìm theo mã; **Chọn chương trình tham gia** để chỉ xem chương trình của mình; đánh dấu đợt đã gửi kết quả. Mọi đánh dấu lưu trên máy người xem.
+- Đợt đã qua hiện "đã qua"; chỉ đợt của chương trình người xem đã chọn mà chưa đánh dấu mới báo quá hạn.
+- Khi phần mềm cập nhật lịch (thêm lịch, sửa hạn), trang này tự có lịch mới.
+- Link có ở hộp **Chia sẻ** và ở chân trang chủ.
