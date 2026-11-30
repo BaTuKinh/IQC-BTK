@@ -716,7 +716,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.8';
+const APP_VER='11.9';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -2041,7 +2041,7 @@ document.addEventListener('click',async e=>{
   else if(a==='eqCal'){setZone('eqa',{v:'cal'})}
   else if(a==='calFo'){UI.cal.fo=!UI.cal.fo;renderMain()}
   else if(a==='calF'||a==='calK'||a==='calV'){UI.cal[{calF:'f',calK:'k',calV:'v'}[a]]=id||'';renderMain()}
-  else if(a==='calFol'){CAL().follow[id]=!calFollowed(id);save();render()}
+  else if(a==='calFol'){const c=CAL(),k=calFk(id),v=!calFollowed(id);c.follow[k]=v;Object.keys(c.follow).forEach(x=>{if(x!==k&&calFk(x)===k)c.follow[x]=undefined});c.follow=JSON.parse(JSON.stringify(c.follow));save();render()}
   else if(a==='calDone'){undoMark();const c=CAL();const was=!!c.done[id];if(was)delete c.done[id];else c.done[id]=Date.now();save();render();if(!b.closest('#m'))toast(was?'Đã bỏ đánh dấu':'Đã đánh dấu xong',true);const bb=b.closest('#m')&&b;if(bb){const on=!!c.done[id];bb.classList.toggle('ok',on);bb.classList.toggle('ghost',!on);bb.setAttribute('aria-pressed',on);const hm=bb.querySelector('.hm');if(hm)hm.textContent=on?'Xong':'Đánh dấu'}}
   else if(a==='calLoad'){if($('#m').open)$('#m').close();calLoad(id)}
   else if(a==='calUnload'){(async()=>{const c=CAL(),cu=id.startsWith('c:');if(!await ask(cu?`Xóa toàn bộ lịch tự thêm của ${id.slice(2)}?`:`Gỡ lịch ${CALP[id]?.t}? Các đánh dấu đã gửi / tham gia vẫn được giữ nếu nạp lại.`,{ok:cu?'Xóa':'Gỡ',danger:true}))return;
@@ -3019,7 +3019,11 @@ function calEvents(){const c=CAL(),k=c.src.join(',')+'|'+c.ev.length+'|'+(c.ev[c
   if(c._mp){const t=today0(),mp=c._mp;ev.forEach(e=>{if(mp.includes(e.id.split('|')[0])&&e.e<t&&!c.done[e.id])c.done[e.id]=1});delete c._mp;setTimeout(()=>{try{save()}catch(x){}},0)}
   ev.sort((a,b)=>a.d-b.d||a.code.localeCompare(b.code));CALC={k,ev};return ev}
 const CALKW={};Object.values(CALP).forEach(P=>P.p.forEach(g=>{if(g.kw)CALKW[g.c]={re:new RegExp(g.kw,'i'),prov:P.prov}}));
-function calFollowed(code){const c=CAL();if(c.follow[code]!=null)return !!c.follow[code];const n=calNorm(code);if(!n)return false;const k=CALKW[code];
+/* v11.9: chương trình TTKCXN (BM08A, PY04A…) lưu lựa chọn theo chương trình = mã chữ + nguồn mẫu ("@BMA"), không theo chu kỳ, nên sang năm vẫn giữ */
+const calFk=code=>{const k=vqKey(code);return k?'@'+k:code};
+function calFollowed(code){const c=CAL(),fk=calFk(code);if(c.follow[fk]!=null)return !!c.follow[fk];
+  if(fk!==code){const o=Object.keys(c.follow).filter(x=>x[0]!=='@'&&calFk(x)===fk).sort((a,b)=>(vqParse(a)?.ck||0)-(vqParse(b)?.ck||0)).pop();if(o)return !!c.follow[o]}
+  else if(c.follow[code]!=null)return !!c.follow[code];const n=calNorm(code);if(!n)return false;const k=CALKW[code];
   return EQ().programs.some(p=>calNorm(p.code||schemeCode(p))===n||(p.codes||[]).some(c=>calNorm(c)===n)||(p.vq&&vqKey(code)&&vqKey(p.code)===vqKey(code))||(k&&normQ(p.provider)===normQ(k.prov)&&k.re.test(normQ(String(p.name).replace(/^riqas\s*/i,'')))))}
 const calDone=e=>!!CAL().done[e.id];
 function calProgs(){const m=new Map();calEvents().forEach(e=>{const k=e.prov+'|'+e.code;if(!m.has(k))m.set(k,{key:k,prov:e.prov,code:e.code,name:e.name,maker:e.maker,ev:[]});m.get(k).ev.push(e)});return [...m.values()]}
@@ -3135,10 +3139,12 @@ function calDayDlg(ts){ts=+ts;const t=today0(),U=UI.cal,F=U.f==='fol'&&calProgs(
   const L=calEvents().filter(e=>e.d<=ts&&e.e>=ts&&(F==='all'||calFollowed(e.code))&&(!U.k||e.kind===U.k));
   modal(`${WDS[new Date(ts).getDay()]} ${fmtDMY(ts)} · ${L.length} mốc`,L.map(e=>calRow(e,t)).join('')||'<p class="muted">Không có mốc.</p>',null,{wide:true})}
 function calLoad(id){const c=CAL(),P=CALP[id];if(!P)return;if(!c.src.includes(id)){c.src.push(id);(c._mp??=[]).push(id)}save();render();toast(`Đã nạp ${P.t}: ${P.p.length} chương trình`);if(!calProgs().some(g=>calFollowed(g.code)))setTimeout(calPickDlg,300)}
-function calPickDlg(){const G=calProgs();if(!G.length)return toast('Chưa có lịch. Nạp lịch trước.');
+function calPickDlg(){const G0=calProgs();if(!G0.length)return toast('Chưa có lịch. Nạp lịch trước.');
+  const gm=new Map();G0.forEach(g=>{const k=g.prov+'|'+calFk(g.code);if(!gm.has(k))gm.set(k,{...g,fk:calFk(g.code),codes:[],ev:[]});const o=gm.get(k);o.codes.push(g.code);o.ev=o.ev.concat(g.ev);if((vqParse(g.code)?.ck||0)>=(vqParse(o.code)?.ck||0)){o.code=g.code;o.name=g.name}});
+  const G=[...gm.values()];G.forEach(g=>g.codes.sort((a,b)=>(vqParse(a)?.ck||0)-(vqParse(b)?.ck||0)));
   const grp=[...new Set(G.map(g=>g.prov+(g.maker&&g.maker!=='TTKCXN'?' · vật liệu '+g.maker:'')))];
-  modal('Chọn chương trình lab tham gia',`<p class="muted" style="margin-top:0">Đánh dấu các chương trình phòng xét nghiệm đăng ký. Chỉ các chương trình này được nhắc hạn trên trang Tổng quan.</p><label class="search" style="display:block;margin-bottom:8px">${I('search')}<input id="cpq" type="search" placeholder="Lọc theo mã hoặc tên…" aria-label="Lọc chương trình"></label><div id="cpl" class="cpl">${grp.map(gn=>`<h3>${esc(gn)}</h3>`+G.filter(g=>g.prov+(g.maker&&g.maker!=='TTKCXN'?' · vật liệu '+g.maker:'')===gn).map(g=>`<label class="cpi" data-s="${esc(normQ(g.code+' '+g.name))}"><input type="checkbox" value="${esc(g.code)}" ${calFollowed(g.code)?'checked':''} style="width:auto;min-height:0"> <b>${esc(g.code)}</b> ${esc(g.name)} <small class="muted">${g.ev.filter(e=>e.kind==='due').length} đợt</small></label>`).join('')).join('')}</div>`,()=>{
-    const c=CAL();$$('#cpl input').forEach(i=>{c.follow[i.value]=i.checked});save();render();toast(`Đã chọn ${$$('#cpl input:checked').length} chương trình tham gia`)},{wide:true,saveLabel:'Lưu lựa chọn'});
+  modal('Chọn chương trình lab tham gia',`<p class="muted" style="margin-top:0">Đánh dấu các chương trình phòng xét nghiệm đăng ký. Chỉ các chương trình này được nhắc hạn trên trang Tổng quan. Chương trình TTKCXN được nhớ theo chương trình (vd BM = Phết máu ngoại biên), sang chu kỳ mới (BM08A → BM09A) không cần chọn lại.</p><label class="search" style="display:block;margin-bottom:8px">${I('search')}<input id="cpq" type="search" placeholder="Lọc theo mã hoặc tên…" aria-label="Lọc chương trình"></label><div id="cpl" class="cpl">${grp.map(gn=>`<h3>${esc(gn)}</h3>`+G.filter(g=>g.prov+(g.maker&&g.maker!=='TTKCXN'?' · vật liệu '+g.maker:'')===gn).map(g=>`<label class="cpi" data-s="${esc(normQ(g.codes.join(' ')+' '+g.name))}"><input type="checkbox" value="${esc(g.fk)}" ${calFollowed(g.code)?'checked':''} style="width:auto;min-height:0"> <b>${esc(g.fk[0]==='@'?(vqParse(g.code)?.ab||g.code):g.code)}</b> ${esc(g.name)} <small class="muted">${g.fk[0]==='@'?esc(g.codes.join(' → '))+' · ':''}${g.ev.filter(e=>e.kind==='due').length} đợt</small></label>`).join('')).join('')}</div>`,()=>{
+    const c=CAL();$$('#cpl input').forEach(i=>{c.follow[i.value]=i.checked;Object.keys(c.follow).forEach(x=>{if(x!==i.value&&calFk(x)===i.value)c.follow[x]=undefined})});c.follow=JSON.parse(JSON.stringify(c.follow));save();render();toast(`Đã chọn ${$$('#cpl input:checked').length} chương trình tham gia`)},{wide:true,saveLabel:'Lưu lựa chọn'});
   $('#cpq').oninput=e=>{const v=normQ(e.target.value);$$('#cpl .cpi').forEach(l=>l.style.display=!v||l.dataset.s.includes(v)?'':'none')}}
 function calSrcDlg(){const c=CAL(),cp=[...new Set(c.ev.map(e=>e.prov))];
   modal('Nguồn lịch ngoại kiểm',`<table><tr><th>Lịch</th><th>Chương trình</th><th></th></tr>${Object.entries(CALP).map(([k,P])=>`<tr><td><b>${esc(P.t)}</b><br><small class="muted">${esc(P.src)}. ${esc(P.note)}</small></td><td>${P.p.length}${c.src.includes(k)&&P.p.some(g=>g.r?.length)?`<br><label class="muted" style="font-size:12px;white-space:nowrap">Mỗi đợt <input type="number" class="cspan" data-sid="${k}" min="1" max="14" value="${calSpan(k)}" style="width:56px;min-height:28px;padding:2px 6px"> ngày</label>`:''}</td><td>${c.src.includes(k)?`<button class="sm danger" data-act="calUnload" data-id="${k}">${I('trash')} Gỡ</button>`:`<button class="sm pri" data-act="calLoad" data-id="${k}">${I('download')} Nạp</button>`}</td></tr>`).join('')}${cp.map(pv=>`<tr><td><b>${esc(pv)}</b><br><small class="muted">Lịch tự thêm</small></td><td>${new Set(c.ev.filter(e=>e.prov===pv).map(e=>e.code)).size}</td><td><button class="sm danger" data-act="calUnload" data-id="${esc('c:'+pv)}">${I('trash')} Xóa</button></td></tr>`).join('')}</table><p class="muted">Lịch của đơn vị khác: bấm <b>Thêm lịch</b> và dán bảng từ Excel, hoặc gửi file lịch để bổ sung sẵn vào app.</p>`,null,{wide:true});$$('.cspan').forEach(x=>x.onchange=()=>{const c=CAL();(c.span??={})[x.dataset.sid]=Math.max(1,Math.min(14,+x.value||1));save();render();toast(`Mỗi đợt hiển thị ${c.span[x.dataset.sid]} ngày`)})}
