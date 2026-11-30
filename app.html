@@ -644,6 +644,22 @@ body.m-lich header .brand{margin-right:auto}body.m-lich .app{grid-template-colum
 .stm.warn .bar i{background:var(--warn)}.stm.fail .bar i{background:var(--fail)}.stm .row2{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.stm b{color:var(--ink)}
 .stsub{display:flex;align-items:center;gap:6px;margin:10px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}.stsub:first-of-type{margin-top:0}.stsub span{font-weight:600;background:var(--line);border-radius:99px;padding:0 7px;color:var(--ink2)}
 .brg .sgh h3{margin:0;font-size:15px}.brg .ovc{box-shadow:none}
+.pgt tr.pgh th{background:var(--soft);text-align:left;font-weight:650;padding-top:12px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink)}.pgt tr.pgh th small{font-weight:500}
+.pgt tr.pgm td:nth-child(2){padding-left:22px}
+.tsc[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}.tsc.more{color:var(--accent);margin-left:auto}
+.tdl{padding:6px 18px}.tdx{border-top:1px solid var(--line)}.tdx:first-child{border-top:0}
+.tdx>summary{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;cursor:pointer;list-style:none;border-radius:8px}.tdx>summary::-webkit-details-marker{display:none}
+.tdx>summary:hover{background:var(--soft)}.tdx>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tdx .tdt{flex:1;min-width:0}.tdch{flex:none;color:var(--mute);transition:transform .15s}.tdx[open] .tdch{transform:rotate(90deg)}
+.tdx.fail .tdk{color:var(--fail)}.tdx.warn .tdk,.tdx.same .tdk{color:var(--warn)}.tdx.over .tdk{color:var(--ev)}.tdx.att .tdk{color:var(--mute)}.tdx.due .tdk{color:var(--accent)}
+.tdx[open]{background:color-mix(in srgb,var(--soft) 55%,transparent);border-radius:10px}
+.tdb{padding:4px 12px 14px 118px}
+.tdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 18px;margin:4px 0 10px}.tdg dt{font-size:12px;color:var(--mute)}.tdg dd{margin:2px 0 0;font-size:14px}
+.tdfl,.tdiqc,.tdnote{font-size:13px;margin:6px 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}.tdfl{color:var(--warn)}.tdnote{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.tdc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;max-width:440px}
+.tdst{font-size:13px;margin:10px 0 4px}.tdst ol{margin:4px 0 0;padding-left:20px}.tdst li{margin:2px 0}
+.tdbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.tdm{font-size:13px}.tdi.rv .tdk{color:var(--ok)}.tdd{flex:none;font-size:12.5px}
+@media(max-width:700px){.tdb{padding:4px 4px 12px}.tdc{max-width:none}.tdx>summary{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -698,7 +714,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.2';
+const APP_VER='11.3';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -746,7 +762,7 @@ const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]va
 const VIEW=MODE==='view',DEMO=MODE==='demo',STAFF=MODE==='staff',LICH=MODE==='lich';
 const LS=DEMO?'iqc.demo.v1':LICH?'iqc.lich.v1':'iqc.v1',GH='iqc.gh';
 const HOME=DEMO||LICH?'demo.html':'index.html';
-const VIEW_OK=new Set(['home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
+const VIEW_OK=new Set(['home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','tdF','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
 /* nhân viên nội kiểm: mọi thao tác xem + thao tác nội kiểm */
 const IQC_W=new Set(['quick','newDevice','editDevice','newTest','editTest','delTest','editParams','newEvent','editEvt','delEvt','editRes','delRes','action']);
 const canAct=a=>LICH?(a.startsWith('cal')||['menu','appReload','goHome','eqCal','dayNext','dayPrev','dayToday'].includes(a)):VIEW?VIEW_OK.has(a):STAFF?(VIEW_OK.has(a)||IQC_W.has(a)):true;
@@ -1297,7 +1313,7 @@ function modal(title,body,onSave,opts={}){
     if(rows.length>8){bb.insertAdjacentHTML('beforeend',`<label class="search bflt">${I('search')}<input type="search" placeholder="Lọc theo tên…" aria-label="Lọc danh sách"></label>`);
       bb.querySelector('.bflt input').oninput=e=>{const v=fold(e.target.value);rows.forEach(r=>r.style.display=!v||fold(r.textContent).includes(v)?'':'none')}}
     bb.insertAdjacentHTML('beforeend','<span class="bcnt" aria-live="polite"></span>');
-    const upd=()=>{const n=mb.querySelectorAll('table input[type=checkbox]:checked').length;bb.querySelector('.bcnt').textContent=n?`Đã chọn ${n}`:''};
+    const upd=()=>{const n=mb.querySelectorAll('table input[type=checkbox]:not(.gsel):checked').length;bb.querySelector('.bcnt').textContent=n?`Đã chọn ${n}`:''};
     mb.onchange=upd;mb.onclick=()=>setTimeout(upd);upd();requestAnimationFrame(()=>mb.style.setProperty('--bbh',bb.offsetHeight+'px'))}}
 }
 $('#mc').onclick=()=>$('#m').close();$('#mx').onclick=()=>$('#m').close();
@@ -2042,7 +2058,8 @@ document.addEventListener('click',async e=>{
   else if(a==='eqVal'){UI.eqVal=id;renderMain()}
   else if(a==='eqBy'){UI.eqBy=id;LSX.setItem('iqc.eqBy',id);renderSideEqa()}
   else if(a==='eqaEntry')eqaEntry();
-  else if(a==='toTodo'){const el=$('#todo');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});const f=el.querySelector(`.tdi.${id}`);if(f)setTimeout(()=>f.focus({preventScroll:true}),400)}}
+  else if(a==='toTodo'){UI.tdF=id||'';setZone('eqa',{v:'todo'});window.scrollTo(0,0)}
+  else if(a==='tdF'){UI.tdF=UI.tdF===id&&id?'':id||'';renderMain()}
   else if(a==='gsearch')gSearch();
   else if(a==='todoAll'){UI.todoAll=!UI.todoAll;renderMain()}
   else if(a==='eqRev')eqRevDlg(id);
@@ -2707,9 +2724,47 @@ function eqRevDlg(ids){const L=String(ids).split('~').map(x=>EQ().results.find(r
     undoMark();L.forEach(r=>r.review={ts:Date.now(),note});save();render();toast(`Đã ghi nhận xem xét ${L.length} kết quả`,true)},{saveLabel:'Đã xem xét'});
   $$('.rvq [data-q]').forEach(b=>b.onclick=()=>{const t=$('#rvn');t.value=t.value.trim()?t.value.trim().replace(/[.;]+$/,'')+'; '+b.dataset.q:b.dataset.q;t.focus()});
   setTimeout(()=>$('#rvn')?.focus(),30)}
+/* ===================== v11.3 · trang Cần xử lý ===================== */
+const TDK={fail:'Không đạt',warn:'Cảnh báo',same:'Cùng lệch',over:'Quá hạn',due:'Sắp tới',att:'Lưu ý'},TDI={fail:'alert',warn:'alert',same:'list',over:'clock',due:'cal',att:'flag'},TDO={fail:0,warn:1,same:2,over:3,due:4,att:5};
+const allTodo=()=>[...eqTodo(EQ().programs),...eqSameDir(),...calTodo()].sort((a,b)=>TDO[a.k]-TDO[b.k]||(b.n||0)-(a.n||0));
+const TDSTEP={fail:['Kiểm tra lỗi sao chép khi nộp: đơn vị, mã mẫu, dấu thập phân','Đối chiếu nội kiểm cùng ngày chạy mẫu ngoại kiểm','Xem lại hiệu chuẩn, lô thuốc thử, bảo trì máy quanh ngày chạy','Chạy lại mẫu ngoại kiểm nếu còn, so với giá trị ấn định','Ghi hành động khắc phục; lập phiếu báo cáo sự không phù hợp nếu cần'],
+  warn:['Đối chiếu nội kiểm cùng ngày chạy mẫu','Xem xu hướng các đợt trước trên biểu đồ bên trên','Ghi nhận đã xem xét, theo dõi đợt sau'],
+  same:['Kiểm tra lô thuốc thử, chất hiệu chuẩn dùng chung giữa các máy','Đối chiếu nội kiểm của từng máy','Ghi nhận đã xem xét'],
+  att:['Nhiều điểm liên tiếp cùng phía gợi ý lệch hệ thống: xem biểu đồ','Đối chiếu nội kiểm, cân nhắc hiệu chuẩn lại','Ghi nhận đã xem xét'],
+  over:['Kiểm tra đã nhận mẫu, đã chạy và đã gửi kết quả chưa','Đã gửi: đánh dấu trong Lịch ngoại kiểm hoặc nhập kết quả đợt','Nhà cung cấp đổi lịch: sửa tần suất trong Cài đặt chương trình'],
+  due:['Chuẩn bị nhận mẫu, phân công người thực hiện','Chạy mẫu và gửi kết quả trước hạn']};
+function todoDetail(x){
+  const st=`<div class="tdst"><b>Gợi ý xử lý</b><ol>${(TDSTEP[x.k]||[]).map(s=>`<li>${s}</li>`).join('')}</ol></div>`;
+  const R=String(x.rid||(x.act==='eqaEdit'?x.id:'')).split('~').filter(Boolean).map(id=>EQ().results.find(r=>r.id===id)).filter(Boolean);
+  if(!R.length){const p=x.act==='eqProg'&&EP(x.id);
+    return `${p?`<dl class="tdg"><div><dt>Máy</dt><dd>${esc(mLabel(p))}</dd></div><div><dt>Chương trình</dt><dd>${esc(p.name)}</dd></div><div><dt>Tần suất</dt><dd>${esc((EQFREQ[p.freq]||{}).n||'')}</dd></div><div><dt>Đợt gần nhất</dt><dd>${(r=>r?esc(sampleLbl(r))+' · '+fmtDMY(r.date):'—')(progRes(p.id).reduce((a,b)=>!a||b.date>a.date?b:a,null))}</dd></div></dl>`:''}${st}<div class="tdbt">${p?`<button class="sm pri" data-act="eqaBatch" data-id="${p.id}">${I('plus')} Nhập đợt</button><button class="sm" data-act="eqProg" data-id="${p.id}">Mở chương trình</button><button class="sm" data-act="eqaProgEdit" data-id="${p.id}">${I('sliders')} Cài đặt</button>`:`<button class="sm pri" data-act="eqCal">${I('cal')} Mở lịch ngoại kiểm</button>`}</div>`}
+  const r=R[0],a=EA(r.aid),p=EP(r.programId);if(!a||!p)return st;const out=eqaEval(a.id),o=out[r.id]||{},q=a.kind==='quant',t=a.testId&&T(a.testId);
+  let h='';
+  if(R.length>1)h+=`<div class="scroll"><table class="tdm"><tr><th>Máy</th><th>Đợt</th><th>KQ nộp</th><th>GTAĐ</th><th>${scN(p)}</th></tr>${R.map(z=>{const pp=EP(z.programId)||{};return `<tr><td>${esc(mLabel(pp))}</td><td>${esc(sampleLbl(z))}</td><td>${eqVal(z,a)}</td><td>${eqTgt(z,a)}</td><td>${eqCell(a,z,out[z.id]||{})}</td></tr>`}).join('')}</table></div>`;
+  else{h+=`<dl class="tdg"><div><dt>Máy</dt><dd>${esc(mLabel(p))}${p.instrument&&macNorm(p.instrument)!==macNorm(mLabel(p))?` <small class="muted">${esc(p.instrument)}</small>`:''}</dd></div><div><dt>Chương trình</dt><dd>${esc(p.name)}${p.labRef?` <small class="muted">· Mã PXN ${esc(p.labRef)}</small>`:''}</dd></div><div><dt>Đợt / ngày mẫu</dt><dd>${esc(sampleLbl(r))} · ${fmtDMY(r.date)}</dd></div><div><dt>KQ nộp</dt><dd><b>${eqVal(r,a)}</b> ${esc(q?(r.unit||a.unit||''):'')}</dd></div><div><dt>${q?'GTAĐ':'KQ chấp nhận'}</dt><dd>${eqTgt(r,a)}</dd></div><div><dt>${q?scN(p)+' · %DEV':'Đánh giá'}</dt><dd>${q?`<b>${fmt(o.sdi,2)}</b> · ${fmt(o.dev,2)}% `:''}<span class="badge ${o.status==='none'?'':o.status}">${EQSTL[o.status]||'—'}</span></dd></div></dl>`;
+    if(o.flags?.length)h+=`<p class="tdfl">${I('flag')} ${o.flags.map(esc).join(' · ')}</p>`}
+  const s=eqaSeries(a.id,p.id);if(q||s.some(z=>z.sdi!=null))h+=`<div class="tdc"><div class="muted" style="font-size:12.5px;margin-bottom:4px">${esc(a.name)} · ${esc(mLabel(p))} · ${Math.min(s.length,12)} đợt gần nhất</div>${wrapSvg(sdiBars(a,p,s.slice(-12),out,{labels:true}))}</div>`;
+  if(t){const tr=(S.results||[]).filter(z=>z.testId===t.id&&Math.abs(z.ts-r.date)<=3*DAY);h+=`<p class="tdiqc">${I('flask')} Nội kiểm <b>${esc(t.name)}</b> (${esc(D(t.deviceId)?.name||'')}): ${tr.length?`${tr.length} kết quả trong ±3 ngày quanh ngày mẫu`:'không có kết quả trong ±3 ngày quanh ngày mẫu'}.</p>`}
+  if(r.action)h+=`<p class="tdnote"><b>Hành động khắc phục:</b> ${esc(r.action)}</p>`;
+  if(r.review?.note)h+=`<p class="tdnote"><b>Đã xem xét ${fmtDMY(r.review.ts)}:</b> ${esc(r.review.note)}</p>`;
+  h+=st+`<div class="tdbt">${x.k==='fail'?`<button class="sm pri" data-act="eqaEdit" data-id="${r.id}" data-focus="ea">${I('edit')} Ghi khắc phục</button>`:x.rid?`<button class="sm pri" data-act="eqRev" data-id="${esc(x.rid)}">${I('check')} Đã xem xét</button>`:''}<button class="sm" data-act="eqaEdit" data-id="${r.id}">Mở kết quả</button><button class="sm" data-act="eqTest" data-id="${a.id}">Chất phân tích</button><button class="sm" data-act="eqProg" data-id="${p.id}">Chương trình</button>${t?`<button class="sm" data-act="openIqc" data-id="${t.id}">${I('flask')} Xem nội kiểm</button>`:''}</div>`;
+  return h}
+function renderEqaTodo(){
+  const TD=allTodo(),f=UI.tdF||'',c={};TD.forEach(x=>c[x.k]=(c[x.k]||0)+1);
+  const RV=EQ().results.filter(r=>r.review?.ts||(r.action&&String(r.action).trim())).sort((a,b)=>(b.review?.ts||b.date)-(a.review?.ts||a.date)).slice(0,80);
+  const chip=(k,lb,n,ic)=>`<button class="tsc ${k}" data-act="tdF" data-id="${k}" aria-pressed="${f===k}">${ic?I(ic):''}<b>${n}</b> ${lb}</button>`;
+  let h=`<div class="ovwrap"><div class="ovhero keep"><div><div class="crumb">${I('globe')} Ngoại kiểm · việc cần làm</div><h2>Cần xử lý</h2><div class="muted" style="font-size:13px;margin-top:4px">Bấm vào từng mục để xem chi tiết, biểu đồ, gợi ý xử lý và ghi nhận ngay tại đây.</div></div><span class="spacer"></span><button data-act="eqRpt">${I('download')} Phiếu tổng kết</button></div>`;
+  h+=`<div class="tsum tdfil" role="group" aria-label="Lọc">${chip('','tất cả',TD.length)}${Object.keys(TDK).filter(k=>c[k]).map(k=>chip(k,TDK[k].toLowerCase(),c[k],TDI[k])).join('')}${chip('rv','đã xem xét / khắc phục',RV.length,'check')}</div>`;
+  if(f==='rv'){h+=`<div class="card todo">${RV.length?RV.map(r=>{const a=EA(r.aid),p=EP(r.programId)||{};return `<div class="tdr"><button class="tdi rv" data-act="eqaEdit" data-id="${r.id}"><span class="tdk">${I('check')} ${r.action?'Khắc phục':'Đã xem xét'}</span><span class="tdt"><b>${esc(a?.name||'')}</b> · ${esc(mLabel(p))} · ${esc(sampleLbl(r))}: ${esc(r.action||r.review?.note||'')}</span><span class="tdd muted">${fmtDMY(r.review?.ts||r.date)}</span></button></div>`}).join(''):`<p class="muted" style="margin:0">Chưa có ghi nhận nào.</p>`}</div>`}
+  else{const L=f?TD.filter(x=>x.k===f):TD;UI._td=L;
+    h+=L.length?`<div class="card todo tdl">${L.map((x,i)=>`<details class="tdx ${x.k}" data-i="${i}"><summary><span class="tdk">${I(TDI[x.k])} ${TDK[x.k]}</span><span class="tdt">${esc(x.txt)}</span><span class="tdch">${I('chev')}</span></summary><div class="tdb"></div></details>`).join('')}</div>`:`<div class="todo ok">${I('check')} Không có việc cần xử lý${f?' trong mục này':''}.</div>`}
+  $('#main').innerHTML=h+'</div>';
+  $('#main').querySelectorAll('details.tdx').forEach(d=>d.addEventListener('toggle',()=>{if(d.open&&!d.dataset.f){d.dataset.f=1;d.querySelector('.tdb').innerHTML=todoDetail(UI._td[+d.dataset.i]);afterMain()}}));
+  afterMain();
+}
 function todoSum(items){const lb={fail:'không đạt',warn:'cảnh báo',same:'cùng lệch',over:'quá hạn',due:'sắp tới',att:'lưu ý'},ic={fail:'alert',warn:'alert',same:'list',over:'clock',due:'cal',att:'flag'};
   const c={};items.forEach(x=>c[x.k]=(c[x.k]||0)+1);const ks=Object.keys(lb).filter(k=>c[k]);
-  return `<div class="tsum">${ks.length?`<span class="tsl">Cần xử lý</span>${ks.map(k=>`<button class="tsc ${k}" data-act="toTodo" data-id="${k}">${I(ic[k])}<b>${c[k]}</b> ${lb[k]}</button>`).join('')}`:`<span class="tsc ok">${I('check')} Không có việc cần xử lý</span>`}</div>`}
+  return `<div class="tsum">${ks.length?`<span class="tsl">Cần xử lý</span>${ks.map(k=>`<button class="tsc ${k}" data-act="toTodo" data-id="${k}">${I(ic[k])}<b>${c[k]}</b> ${lb[k]}</button>`).join('')}`:`<span class="tsc ok">${I('check')} Không có việc cần xử lý</span>`}${ks.length?`<button class="tsc more" data-act="toTodo" data-id="">Mở trang Cần xử lý ${I('chev')}</button>`:''}</div>`}
 function todoBox(items,max=8){
   if(!items.length)return `<div class="todo ok">${I('check')} Không có việc cần xử lý.</div>`;
   const ord={fail:0,warn:1,same:2,over:3,due:4,att:5},ic={fail:'alert',warn:'alert',same:'list',over:'clock',due:'cal',att:'flag'},lb={fail:'Không đạt',warn:'Cảnh báo',same:'Cùng lệch',over:'Quá hạn',due:'Sắp tới',att:'Lưu ý'};
@@ -2824,6 +2879,7 @@ function renderSideEqa(){
   let h=`<button class="sm closemenu" data-act="menu">${I('x')} Đóng danh sách</button><div class="sbtop"><label class="search">${I('search')}<input id="sideQ" type="search" placeholder="Tìm máy, chương trình…" value="${esc(UI.q||'')}" aria-label="Tìm máy hoặc chương trình" autocomplete="off"></label></div>`;
   h+=`<button class="navov ${v==='ov'?'on':''}" data-act="home" ${v==='ov'?'aria-current="page"':''}>${I('grid')} Tổng quan ngoại kiểm</button>`;
   {const n=calTodo().length;h+=`<button class="navov ${v==='cal'?'on':''}" data-act="eqCal" ${v==='cal'?'aria-current="page"':''}>${I('cal')} Lịch ngoại kiểm${n?` <span class="badge warn" style="margin-left:auto" title="Mốc sắp tới hoặc quá hạn">${n}</span>`:''}</button>`}
+  {const T2=allTodo().filter(x=>x.k!=='due'),nf=T2.some(x=>x.k==='fail');h+=`<button class="navov ${v==='todo'?'on':''}" data-act="toTodo" data-id="" ${v==='todo'?'aria-current="page"':''}>${I('alert')} Cần xử lý${T2.length?` <span class="badge ${nf?'fail':'warn'}" style="margin-left:auto" title="Không đạt, cảnh báo, lưu ý, quá hạn chưa xử lý">${T2.length}</span>`:''}</button>`}
   h+=`<div class="sbseg" role="group" aria-label="Xem theo"><button data-act="eqBy" data-id="mac" aria-pressed="${by==='mac'}">Theo máy</button><button data-act="eqBy" data-id="sch" aria-pressed="${by==='sch'}">Theo chương trình</button></div>`;
   if(by==='mac'){const ms=machineList().filter(m=>!q||m.label.toLowerCase().includes(q)||m.inst.toLowerCase().includes(q)||m.progs.some(p=>p.name.toLowerCase().includes(q)||(p.labRef||'').includes(q)));
     if(ms.length){brandGroups(ms).forEach(([br,L])=>{h+=`<div class="dev"><h3><span class="dn">${esc(br)}</span><span>${L.length} máy</span></h3>`;L.forEach(m=>{const st=macStatus(m),on=(v==='mac'&&id===m.key)||(v==='prog'&&m.progs.some(p=>p.id===id)),over=m.progs.some(p=>eqaNext(p)?.over);
@@ -2843,6 +2899,7 @@ function renderSideEqa(){
 function renderMainEqa(){
   const mn=$('#main'),{v,id}=UI.eq,vk='e'+v+(id||'');mn.classList.toggle('noanim',UI.anim===vk);UI.anim=vk;
   if(v==='cal')return renderEqaCal();
+  if(v==='todo')return renderEqaTodo();
   if(v==='mac'){const m=findMac(id);if(m)return renderEqaMachine(m)}
   if(v==='sch'){const sc=findScheme(id);if(sc)return renderEqaScheme(sc)}
   if(v==='prog'&&EP(id))return renderEqaProg(EP(id));
@@ -2900,7 +2957,6 @@ function renderEqaPage(){
     $('#main').innerHTML=h+`<div class="card empty"><div class="ei">${I('globe')}</div><h2>Bắt đầu với báo cáo của đợt gần nhất</h2><p style="max-width:560px;margin:0 auto">Chọn cùng lúc các file PDF RIQAS / VEQAS của một đợt (mỗi máy một file). App tự nhận máy, chương trình và chất phân tích. Nhà cung cấp khác: dùng mẫu Excel hoặc nhập tay theo đợt.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="pri" data-act="eqaImport">${I('upload')} Nhập báo cáo PDF</button><button data-act="eqaEntry">Cách nhập khác</button></p></div></div>`;return}
   const TD=[...eqTodo(P),...eqSameDir(),...calTodo()];h+=todoSum(TD);
   h+=`<div class="head" style="margin:4px 0 8px"><h2 style="font-size:16px">Đợt mẫu gần nhất theo chương trình</h2></div>`+sampleTiles(schemeList());
-  h+=todoBox(TD,10);
   const mcard=m=>{const st=macStatus(m),last=EQ().results.filter(r=>m.progs.some(p=>p.id===r.programId)).reduce((a,b)=>!a||b.date>a.date?b:a,null),
     nf=m.progs.reduce((n,p)=>n+progAnalytes(p).filter(a=>{const s=eqaSeries(a.id,p.id),r=s[s.length-1];return r&&eqaEval(a.id)[r.id]?.status==='fail'}).length,0),na=new Set(m.progs.flatMap(p=>progAnalytes(p).map(a=>a.id))).size;
     return `<button class="ovc ${st==='none'?'':st}" data-act="eqMac" data-id="${esc(m.key)}"><span class="oh"><span class="on">${esc(m.label)}</span><span class="badge ${st==='none'?'':st}">${EQSTL[st]}</span></span>${m.inst?`<span class="os">${esc(m.inst)}</span>`:''}<span class="os">${esc(m.progs.map(p=>p.name).join(' · '))}</span><span class="os">${na} chất phân tích${last?` · đợt gần nhất ${fmtDMY(last.date)}`:''}${nf?` · <b style="color:var(--fail)">${nf} không đạt</b>`:''}</span></button>`};
@@ -3267,11 +3323,18 @@ function eqRptBuild(sel){
 
 /* ===================== v6.1 · xóa đồng loạt ===================== */
 function eqDelResults(pred){const E=EQ(),n=E.results.length;E.results=E.results.filter(r=>!pred(r));return n-E.results.length}
+/* v11.3: nhóm theo chương trình (thứ tự như thanh bên: nhà cung cấp → chương trình nhiều xét nghiệm trước), trong nhóm là các máy */
 function eqaProgs(){
-  const P=EQ().programs.slice().sort((a,b)=>mLabel(a).localeCompare(mLabel(b),undefined,{numeric:true})||a.name.localeCompare(b.name));
-  modal('Chương trình ngoại kiểm',`${P.length?`<div class="bulkbar"><label class="chk"><input type="checkbox" id="pall"> Chọn tất cả</label><span class="spacer"></span><button class="sm danger" id="pdelsel">${I('trash')} Xóa các chương trình đã chọn</button></div><div class="scroll"><table><tr><th></th><th>Máy</th><th>Chương trình</th><th>Mã PXN</th><th>Số đợt</th><th>Số kết quả</th><th></th></tr>${P.map(p=>`<tr><td><input type="checkbox" class="psel" value="${p.id}" style="width:auto;min-height:0" aria-label="Chọn ${esc(pLbl(p))}"></td><td><b>${esc(mLabel(p))}</b></td><td><span class="eqdot sm" style="background:${pcol(p.id)}"></span> ${esc(p.name)}</td><td>${esc(p.labRef||'')}</td><td>${progRounds(p).length}</td><td>${progRes(p.id).slice().length}</td><td><button class="sm" data-act="eqaProgEdit" data-id="${p.id}">${I('edit')} Sửa</button></td></tr>`).join('')}</table></div>`:'<p class="muted">Chưa có chương trình nào.</p>'}
+  const P=EQ().programs,SL=schemeList().sort((a,b)=>provOrd(a.provider||'Khác')-provOrd(b.provider||'Khác')||String(a.provider).localeCompare(String(b.provider))||sOrd(a,b));
+  const cb=(c,v,lb,x='')=>`<input type="checkbox" class="${c}" ${v} style="width:auto;min-height:0" aria-label="${esc(lb)}"${x}>`;
+  const rows=SL.map((s,i)=>`<tr class="pgh" data-g="${i}"><th>${cb('gsel',`data-g="${i}"`,'Chọn mọi máy của '+s.name)}</th><th colspan="5"><span class="scode sm">${esc(s.code)}</span> ${esc(s.name)} <small class="muted">· ${esc(s.provider||'Khác')} · ${s.progs.length} máy</small></th></tr>`+
+    s.progs.slice().sort((a,b)=>mLabel(a).localeCompare(mLabel(b),undefined,{numeric:true})).map(p=>`<tr class="pgm" data-g="${i}"><td>${cb('psel',`value="${p.id}"`,'Chọn '+pLbl(p))}</td><td><span class="eqdot sm" style="background:${pcol(p.id)}"></span> <b>${esc(mLabel(p))}</b>${p.instrument&&macNorm(p.instrument)!==macNorm(mLabel(p))?`<br><small class="muted">${esc(p.instrument)}</small>`:''}</td><td>${esc(p.labRef||'')}</td><td>${progRounds(p).length}</td><td>${progRes(p.id).length}</td><td><button class="sm" data-act="eqaProgEdit" data-id="${p.id}">${I('edit')} Sửa</button></td></tr>`).join('')).join('');
+  modal('Chương trình ngoại kiểm',`${P.length?`<div class="bulkbar"><label class="chk"><input type="checkbox" id="pall"> Chọn tất cả</label><span class="spacer"></span><button class="sm danger" id="pdelsel">${I('trash')} Xóa các chương trình đã chọn</button></div><p class="muted" style="font-size:12.5px;margin:0 0 6px">${SL.length} chương trình · ${P.length} máy-chương trình. Sắp theo nhà cung cấp, chương trình nhiều xét nghiệm lên trước; trong mỗi chương trình là các máy tham gia.</p><div class="scroll"><table class="pgt"><tr><th></th><th>Chương trình / máy</th><th>Mã PXN</th><th>Số đợt</th><th>Số kết quả</th><th></th></tr>${rows}</table></div>`:'<p class="muted">Chưa có chương trình nào.</p>'}
   <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pri" data-act="eqaProgEdit">${I('plus')} Thêm chương trình</button><span class="spacer"></span>${EQ().programs.length||EQ().results.length?`<button class="sm danger" id="eqwipe">${I('trash')} Xóa toàn bộ dữ liệu ngoại kiểm</button>`:''}</p>`,null,{wide:true});
-  const all=$('#pall');if(all)all.onchange=()=>document.querySelectorAll('#mb .psel').forEach(c=>c.checked=all.checked);
+  const all=$('#pall');if(all)all.onchange=()=>document.querySelectorAll('#mb .psel,#mb .gsel').forEach(c=>c.checked=all.checked);
+  document.querySelectorAll('#mb .gsel').forEach(g=>g.onchange=()=>document.querySelectorAll(`#mb tr.pgm[data-g="${g.dataset.g}"] .psel`).forEach(c=>c.checked=g.checked));
+  {const fi=$('#mb .bflt input');if(fi)fi.oninput=e=>{const v=fold(e.target.value);document.querySelectorAll('#mb tr.pgh').forEach(h=>{const g=h.dataset.g,hm=!v||fold(h.textContent).includes(v),ms=[...document.querySelectorAll(`#mb tr.pgm[data-g="${g}"]`)];let any=false;
+    ms.forEach(r=>{const ok=hm||fold(r.textContent).includes(v);r.style.display=ok?'':'none';any=any||ok});h.style.display=hm||any?'':'none'})}}
   const ds=$('#pdelsel');if(ds)ds.onclick=async()=>{const ids=[...document.querySelectorAll('#mb .psel:checked')].map(c=>c.value);if(!ids.length)return toast('Chưa chọn chương trình nào');
     const n=EQ().results.filter(r=>ids.includes(r.programId)).length;
     if(!await ask(`Xóa ${ids.length} chương trình và ${n} kết quả của chúng? Không hoàn tác được (nên Tải xuống JSON trước).`,{ok:'Xóa',danger:true}))return;
