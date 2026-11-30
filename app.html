@@ -689,7 +689,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='10.3';
+const APP_VER='10.5';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]vai=(ql|nk|xem)&c=([^&]+)/),c=null,role=null;
     const dec=v=>JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(v)))));
