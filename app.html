@@ -716,7 +716,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.6';
+const APP_VER='11.7';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -1391,14 +1391,15 @@ function editTest(id,deviceId){
 const ST_LIM=5*1024*1024; /* ngưỡng nên chia file theo năm (giai đoạn 2); cũng là giới hạn localStorage nếu không có IndexedDB */
 const fmtMB=b=>b<1048576?(b/1024).toFixed(0)+' KB':b<1073741824?(b/1048576).toFixed(b<10*1048576?2:1)+' MB':(b/1073741824).toFixed(1).replace('.0','')+' GB';
 function stInfo(){const raw=JSON.stringify(S),b=new Blob([raw]).size,e=S.eqa||{};return{b,pct:Math.min(100,b/ST_LIM*100),nIqc:(S.results||[]).length,nEqa:(e.results||[]).length}}
-function stWarn(len){try{if(DEMO||LICH||!len)return;const n=len*1.15/ST_LIM;const lv=n>=.9?90:n>=.7?70:0,k='iqc.stw';if(lv&&+(LSX.getItem(k)||0)<lv){LSX.setItem(k,lv);toast(`Dữ liệu đã khoảng ${lv}% ngưỡng 5 MB. Vào Dữ liệu / GitHub → Dung lượng để xem.`)}}catch(e){}}
+function stWarn(len){try{if(DEMO||LICH||!len)return;const n=len*1.15/ST_LIM;const lv=n>=.9?90:n>=.7?70:0,k='iqc.stw';if(lv&&+(LSX.getItem(k)||0)<lv){LSX.setItem(k,lv);toast(LSX.ok?`Dữ liệu đã khoảng ${lv}% mốc 5 MB (mốc nên tách dữ liệu theo năm, chưa phải giới hạn). Vào Dữ liệu / GitHub → Dung lượng để xem.`:`Dữ liệu đã khoảng ${lv}% giới hạn 5 MB của trình duyệt này. Vào Dữ liệu / GitHub → Dung lượng để xem.`)}}catch(e){}}
 async function stMeter(el){if(!el)return;const i=stInfo(),cls=i.pct>=80?'fail':i.pct>=50?'warn':'';let est='';
   try{if(navigator.storage&&navigator.storage.estimate){const q=await navigator.storage.estimate();if(q&&q.quota)est=`Trình duyệt cho phép trang này dùng tới <b>${fmtMB(q.quota)}</b>, đang dùng ${fmtMB(q.usage||0)}.`}}catch(e){}
   const where=LSX.ok?'IndexedDB (dung lượng lớn, ghi chạy nền)':'localStorage (giới hạn khoảng 5 MB)';
-  const tip=i.pct>=80?'Nên chia dữ liệu theo năm (giai đoạn 2) để file luôn nhỏ, đồng bộ nhanh.':i.pct>=50?'Còn dùng tốt. Khi vượt 80% nên chia dữ liệu theo năm.':'Còn rất thoải mái.';
+  const tip=i.pct>=80?'Nên tách dữ liệu theo năm để file nhỏ, đồng bộ nhanh.':i.pct>=50?'Còn dùng tốt. Khi vượt 80% nên tách dữ liệu theo năm.':'Còn rất thoải mái.';
+  const note=LSX.ok?'5 MB là mốc nên tách dữ liệu theo năm, <b>không phải giới hạn</b>: vượt mốc vẫn lưu và đồng bộ bình thường, chỉ chậm hơn một chút mỗi lần đẩy lên GitHub.':'Trình duyệt này không dùng được IndexedDB nên 5 MB là <b>giới hạn thật</b>: gần tới thì nên tách dữ liệu theo năm hoặc dùng trình duyệt khác (Chrome, Edge, Safari bản mới).';
   el.className='stm '+cls;
-  el.innerHTML=`<div><b>Dữ liệu của khoa: ${fmtMB(i.b)}</b> / ngưỡng 5 MB (${i.pct.toFixed(i.pct<10?1:0)}%) · ${tip}</div><div class="bar"><i style="width:${Math.max(1,i.pct).toFixed(1)}%"></i></div>
-  <div class="row2"><span>Nội kiểm: <b>${i.nIqc.toLocaleString('vi-VN')}</b> kết quả</span><span>Ngoại kiểm: <b>${i.nEqa.toLocaleString('vi-VN')}</b> kết quả</span><span>Lưu trên máy: ${where}</span></div>${est?`<div class="row2" style="margin-top:4px"><span>${est}</span></div>`:''}`}
+  el.innerHTML=`<div><b>Dữ liệu của khoa: ${fmtMB(i.b)}</b> / ${LSX.ok?'mốc nên tách dữ liệu theo năm':'giới hạn'} 5 MB (${i.pct.toFixed(i.pct<10?1:0)}%) · ${tip}</div><div class="bar"><i style="width:${Math.max(1,i.pct).toFixed(1)}%"></i></div>
+  <div class="row2"><span>Nội kiểm: <b>${i.nIqc.toLocaleString('vi-VN')}</b> kết quả</span><span>Ngoại kiểm: <b>${i.nEqa.toLocaleString('vi-VN')}</b> kết quả</span><span>Lưu trên máy: ${where}</span></div>${est?`<div class="row2" style="margin-top:4px"><span>${est}</span></div>`:''}<div class="row2" style="margin-top:4px"><span>${note}</span></div>`}
 function dataDialog(){
   const c=ghCfg();
   modal('Dữ liệu & đồng bộ GitHub',`<h2>Dung lượng</h2><div id="stMeter" class="stm">Đang đo…</div><h2 style="margin-top:18px">Sao lưu</h2><div class="row"><button id="bExp">Tải xuống JSON</button><button id="bImp">Nạp từ file JSON…</button><button id="bCsv">Xuất tất cả CSV</button><button id="bXlsx">Xuất tất cả Excel</button></div>
