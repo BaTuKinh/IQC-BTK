@@ -660,6 +660,8 @@ body.m-lich header .brand{margin-right:auto}body.m-lich .app{grid-template-colum
 .tdst{font-size:13px;margin:10px 0 4px}.tdst ol{margin:4px 0 0;padding-left:20px}.tdst li{margin:2px 0}
 .tdbt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.tdm{font-size:13px}.tdi.rv .tdk{color:var(--ok)}.tdd{flex:none;font-size:12.5px}
 @media(max-width:700px){.tdb{padding:4px 4px 12px}.tdc{max-width:none}.tdx>summary{flex-wrap:wrap}}
+.ghst{font-size:13px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;display:grid;gap:4px}.ghst code{font-size:12px;background:var(--card);padding:0 4px;border-radius:4px}.ghst .bad{color:var(--fail);font-weight:600}.ghst .good{color:var(--ok);font-weight:600;display:flex;gap:5px;align-items:center}
+header [data-act=data].syncbad{position:relative}header [data-act=data].syncbad::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--fail);box-shadow:0 0 0 2px var(--card)}
 </style>
 </head>
 <body>
@@ -714,7 +716,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.5';
+const APP_VER='11.6';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -820,7 +822,7 @@ function save(){eqDirty();S.updatedAt=Date.now();let J='';try{J=JSON.stringify(S
   stWarn(J.length)}
 /* gom nhiều lần lưu thành một lần đẩy GitHub (15 giây sau lần lưu cuối, hoặc ngay khi chuyển cửa sổ/thẻ khác) */
 function pushNow(){if(!pushTimer)return;clearTimeout(pushTimer);pushTimer=null;const c=ghCfg();if(VIEW||!c.auto||!c.token||!c.repo)return;
-  ghPush(c).then(()=>{modeBar();if(!STAFF)toast('Đã đẩy lên GitHub')}).catch(e=>toast('Lỗi GitHub: '+e.message))}
+  ghPush(c).then(()=>{modeBar();if(!STAFF)toast('Đã đẩy lên GitHub')}).catch(e=>{VS.err=e.message;modeBar();toast('Lỗi GitHub: '+e.message)})}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pushNow()});addEventListener('pagehide',pushNow);
 function toast(msg,o){const t=$('#toast');t.textContent=msg;const u=(o===true||o?.undo||/^Đã xóa/.test(msg))&&UNDO.s&&Date.now()-UNDO.t<15000;
   if(u){const b=document.createElement('button');b.className='tundo';b.textContent='Hoàn tác';b.onclick=()=>{t.classList.remove('on');undoRun()};t.append(b)}
@@ -1405,10 +1407,10 @@ function dataDialog(){
   <div class="row"><label class="fld"><span>Repo (chủ/tên)</span><input id="gr" value="${esc(c.repo||'')}" placeholder="ten-github/ten-repo"></label><label class="fld"><span>Nhánh</span><input id="gb" value="${esc(c.branch||'main')}"></label><label class="fld"><span>Đường dẫn file</span><input id="gp" value="${esc(c.path||'data.json')}"></label></div>
   <label class="fld" style="margin-top:10px"><span>Personal access token</span><input id="gt" type="password" value="${esc(c.token||'')}" autocomplete="off"></label>
   <div class="chk" style="margin:10px 0"><label><input type="checkbox" id="ga" ${c.auto?'checked':''}>Tự động đẩy lên GitHub sau mỗi lần lưu</label></div>
-  <div class="row"><button id="gPush" class="pri">${I('up')} Đẩy lên GitHub</button><button id="gPull">${I('down')} Tải từ GitHub</button></div>
+  <div class="row"><button id="gPush" class="pri">${I('up')} Đẩy lên GitHub</button><button id="gPull">${I('down')} Tải từ GitHub</button><button id="gChk" class="ghost">Kiểm tra GitHub</button></div><div id="ghStat">${ghStat()}</div>
   <h2 style="margin-top:18px">Nguy hiểm</h2><button class="danger" id="bClr">Xóa toàn bộ dữ liệu trong trình duyệt</button>`,null);
   const rd=()=>{const o={...ghCfg(),repo:$('#gr').value.trim(),branch:$('#gb').value.trim()||'main',path:$('#gp').value.trim()||'data.json',token:$('#gt').value.trim(),auto:$('#ga').checked};LSX.setItem(GH,JSON.stringify(o));return o};
-  $('#bShare').onclick=shareDlg;stMeter($('#stMeter'));
+  $('#bShare').onclick=shareDlg;stMeter($('#stMeter'));ghStatFill($('#ghStat'));$('#gChk').onclick=()=>ghStatFill($('#ghStat'));
   $('#bExp').onclick=()=>dl('iqc-data.json',JSON.stringify(S,null,1),'application/json');
   $('#bCsv').onclick=()=>csv(null);
   $('#bXlsx').onclick=()=>exportXlsx(null);
@@ -1953,9 +1955,9 @@ function mergeData(L,R,B){const O=JSON.parse(JSON.stringify(R)),st={add:0,keep:0
     sP(O,p,lv)});
   O.updatedAt=Date.now();return O}
 async function ghPull(c){
-  const r=await fetch(ghUrl(c)+'?ref='+encodeURIComponent(c.branch),{headers:{Accept:'application/vnd.github.raw+json',...(c.token?{Authorization:'Bearer '+c.token}:{})}});
-  if(!r.ok)throw new Error(r.status===404?'không thấy file/repo (404)':'HTTP '+r.status);
-  return JSON.parse(await r.text());
+  const r=await fetch(ghUrl(c)+'?ref='+encodeURIComponent(c.branch),{cache:'no-store',headers:{Accept:'application/vnd.github.raw+json',...(c.token?{Authorization:'Bearer '+c.token}:{})}});
+  if(!r.ok)throw new Error(r.status===404?'không thấy file/repo (404)':r.status===401?'token hết hạn hoặc sai (401)':r.status===403?'token không có quyền đọc repo (403)':'HTTP '+r.status);
+  const tx=await r.text(),d=JSON.parse(tx);VS.rem={...ghSum(d),b:tx.length,at:Date.now()};return d;
 }
 const setSync=v=>{const c=ghCfg();c.lastSync=v;LSX.setItem(GH,JSON.stringify(c))};
 async function ghPush(c,force){
@@ -1966,12 +1968,12 @@ async function ghPush(c,force){
       S=normalize(mergeData(S,normalize(remote),getBase()));LSX.setItem(LS,JSON.stringify(S));try{eqDirty();render()}catch(e){}
     }
   }
-  const g=await fetch(ghUrl(c)+'?ref='+encodeURIComponent(c.branch),{headers:H});
+  const g=await fetch(ghUrl(c)+'?ref='+encodeURIComponent(c.branch),{cache:'no-store',headers:H});
   let sha;if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('HTTP '+g.status);
   const body={message:'Cập nhật dữ liệu nội kiểm '+fmtDT(Date.now()),content:b64(JSON.stringify(S)),branch:c.branch};if(sha)body.sha=sha;
-  const p=await fetch(ghUrl(c),{method:'PUT',headers:H,body:JSON.stringify(body)});
+  const p=await fetch(ghUrl(c),{method:'PUT',cache:'no-store',headers:H,body:JSON.stringify(body)});
   if(!p.ok){if((p.status===409||p.status===422)&&!force&&!ghPush._re){ghPush._re=1;try{return await ghPush(c)}finally{ghPush._re=0}}let m='HTTP '+p.status;try{m=(await p.json()).message||m}catch(e){}throw new Error(m)}
-  setSync(S.updatedAt||0);setBase(S);VS.t=Date.now();VS.err='';
+  setSync(S.updatedAt||0);setBase(S);VS.t=Date.now();VS.err='';VS.push=Date.now();VS.rem={...ghSum(S),b:body.content.length*3/4,at:Date.now()};try{modeBar()}catch(e){}
 }
 async function bootSync(force){
   const c=ghCfg();if(!c.repo||!c.token)return;
@@ -3989,13 +3991,24 @@ function quickEntry(deviceId){
 }
 
 /* ---------- chế độ sử dụng, chia sẻ, phiên bản (v9.4) ---------- */
-const VS={t:0,err:''};
+const VS={t:0,err:'',rem:null,push:0};
+/* v11.6: tóm tắt một bản dữ liệu để so giữa máy quản lý và GitHub / máy chỉ xem */
+const ghSum=d=>({u:d?.updatedAt||0,ni:(d?.results||[]).length,ne:(d?.eqa?.results||[]).length,np:(d?.eqa?.programs||[]).length});
+const sumTxt=x=>`lưu lúc <b>${x.u?fmtDT(x.u):'?'}</b> · ${x.ni.toLocaleString('vi-VN')} KQ nội kiểm · ${x.ne.toLocaleString('vi-VN')} KQ ngoại kiểm · ${x.np} chương trình ngoại kiểm${x.b?` · ${fmtMB(x.b)}`:''}`;
+function ghStat(){const c=ghCfg(),L=ghSum(S),R=VS.rem,last=c.lastSync;
+  const same=R&&R.u===L.u,unp=!VIEW&&last!=null&&(S.updatedAt||0)>last;
+  return `<div class="ghst"><div><b>Đang dùng:</b> repo <code>${esc(c.repo||'?')}</code> · nhánh <code>${esc(c.branch||'main')}</code> · file <code>${esc(c.path||'data.json')}</code></div>
+  <div><b>Trên GitHub:</b> ${R?sumTxt(R)+` <small class="muted">(kiểm tra lúc ${fmtDT(R.at).slice(-5)})</small>`:'<span class="muted">chưa kiểm tra</span>'}</div>
+  ${VIEW?'':`<div><b>Trên máy này:</b> ${sumTxt(L)}</div>`}
+  ${VS.err?`<div class="bad">Lỗi gần nhất: ${esc(VS.err)}</div>`:R&&!VIEW?(same?`<div class="good">${I('check')} Máy này và GitHub giống nhau.</div>`:unp?`<div class="bad">Máy này có thay đổi chưa đẩy lên GitHub.</div>`:`<div class="bad">Máy này và GitHub khác nhau. Bấm Đẩy lên GitHub hoặc Tải từ GitHub.</div>`):''}
+  ${VS.push?`<div class="muted">Đẩy lên thành công lần cuối: ${fmtDT(VS.push)}</div>`:''}</div>`}
+async function ghStatFill(el){if(!el)return;const c=ghCfg();el.innerHTML=ghStat();if(!c.repo||!c.token)return;try{await ghPull(c);VS.err=VS.err&&/HTTP|token|404/.test(VS.err)?'':VS.err}catch(e){VS.err=e.message}el.innerHTML=ghStat();modeBar()}
 function roHide(){if(!VIEW&&!STAFF)return;document.querySelectorAll('[data-act]').forEach(el=>{if(!canAct(el.dataset.act)&&!el.closest('#modebar'))el.style.display='none'})}
-function modeBar(){let b=$('#modebar');if(MODE==='admin'||MODE==='setup'){if(b)b.remove();return}
+function modeBar(){let b=$('#modebar');if(MODE==='admin'||MODE==='setup'){if(b)b.remove();const c=ghCfg(),bad=!!(c.token&&(VS.err||(c.lastSync!=null&&(S?.updatedAt||0)>c.lastSync+60000&&!pushTimer)));document.querySelectorAll('header [data-act=data]').forEach(x=>{x.classList.toggle('syncbad',bad);x.title=bad?(VS.err?'Lỗi đồng bộ GitHub: '+VS.err:'Có thay đổi chưa đẩy lên GitHub'):''});return}
   if(!b){b=document.createElement('div');b.id='modebar';b.setAttribute('role','status');$('header').insertAdjacentElement('afterend',b)}
   b.className='modebar '+MODE;
   b.innerHTML=STAFF?`${I('flask')}<span><b>Nhân viên nội kiểm</b> · nội kiểm nhập được, ngoại kiểm chỉ xem${VS.err?` · <span class="mberr">không đồng bộ được: ${esc(VS.err)}</span>`:VS.t?` · đồng bộ lúc ${fmtDT(VS.t).slice(-5)}`:''}</span><button class="sm ghost" data-act="syncNow">${I('down')} Đồng bộ</button>`
-    :VIEW?`${I('lock')}<span><b>Chế độ chỉ xem</b> · dữ liệu của phòng xét nghiệm${VS.err?` · <span class="mberr">không tải được: ${esc(VS.err)}</span>`:VS.t?` · cập nhật lúc ${fmtDT(VS.t).slice(-5)}`:' · đang tải…'}</span><button class="sm ghost" data-act="syncNow">${I('down')} Tải mới</button>`
+    :VIEW?`${I('lock')}<span><b>Chế độ chỉ xem</b> · dữ liệu của phòng xét nghiệm${VS.err?` · <span class="mberr">không tải được: ${esc(VS.err)}</span>`:VS.t?` · bản lưu lúc ${fmtDT(S.updatedAt||0)} · ${(S.eqa?.programs||[]).length} chương trình ngoại kiểm · tải lúc ${fmtDT(VS.t).slice(-5)}`:' · đang tải…'}</span><button class="sm ghost" data-act="syncNow">${I('down')} Tải mới</button>`
     :LICH?`${I('cal')}<span><b>Lịch ngoại kiểm chung</b> · theo tài liệu của đơn vị tổ chức; đánh dấu chương trình tham gia, đợt đã gửi chỉ lưu trên máy này</span><a class="sm" href="demo.html">Giới thiệu phần mềm</a>`
     :`${I('flask')}<span><b>Bản dùng thử</b> · dữ liệu mẫu, không phải dữ liệu thật; thay đổi chỉ lưu trên máy này</span><button class="sm ghost" data-act="demoReset">Làm lại dữ liệu mẫu</button>`}
 function modeDlg(){
@@ -4006,9 +4019,9 @@ function modeDlg(){
     $('#bQuit').onclick=async()=>{if(!await ask('Xóa cấu hình nhân viên và dữ liệu đã tải trên máy này? (dữ liệu chưa đồng bộ sẽ mất)',{ok:'Thoát',danger:true}))return;LSX.removeItem('iqc.mode');LSX.removeItem(GH);LSX.removeItem('iqc.v1');LSX.removeItem('iqc.v1.base');location.href='index.html'};return}
   if(VIEW){const c=ghCfg();modal('Chế độ chỉ xem',`<p style="margin-top:0">Máy này đang xem dữ liệu của phòng xét nghiệm từ <b>${esc(c.repo||'?')}</b>. Dữ liệu tự cập nhật khi mở app, khi quay lại cửa sổ và mỗi 5 phút.</p>
     <p>${VS.err?`<span style="color:var(--fail)">Lần tải gần nhất bị lỗi: ${esc(VS.err)}.</span> Nếu lỗi kéo dài, nhờ quản lý gửi lại link mới.`:VS.t?`Cập nhật lần cuối: ${fmtDT(VS.t)}.`:''}</p>
-    <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="syncNow">${I('down')} Tải dữ liệu mới</button><button id="bQuit" class="danger">Thoát chế độ xem trên máy này</button></p>
+    <div id="ghStatV">${ghStat()}</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="syncNow">${I('down')} Tải dữ liệu mới</button><button id="bQuit" class="danger">Thoát chế độ xem trên máy này</button></p>
     <p class="muted" style="font-size:13px">Xem, lọc, in báo cáo và xuất Excel vẫn dùng được. Nhập, sửa, xóa chỉ quản lý làm được.</p>`,null);
-    $('#bQuit').onclick=async()=>{if(!await ask('Xóa link xem và dữ liệu đã tải trên máy này?',{ok:'Thoát',danger:true}))return;LSX.removeItem('iqc.mode');LSX.removeItem(GH);LSX.removeItem('iqc.v1');location.href='index.html'};return}
+    ghStatFill($('#ghStatV'));$('#bQuit').onclick=async()=>{if(!await ask('Xóa link xem và dữ liệu đã tải trên máy này?',{ok:'Thoát',danger:true}))return;LSX.removeItem('iqc.mode');LSX.removeItem(GH);LSX.removeItem('iqc.v1');location.href='index.html'};return}
   modal('Bản dùng thử',`<p style="margin-top:0">Đây là bản dùng thử với <b>dữ liệu mẫu</b> (vài thiết bị nội kiểm, vài chương trình ngoại kiểm và lịch ngoại kiểm chung). Mọi thao tác đều dùng được, thay đổi chỉ lưu trên máy này và không ảnh hưởng dữ liệu thật của ai.</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="demoReset">Làm lại dữ liệu mẫu</button><button id="bDx">${I('download')} Tải xuống JSON</button></p>`,null);
   $('#bDx').onclick=()=>dl('iqc-dung-thu.json',JSON.stringify(S,null,1),'application/json')}
