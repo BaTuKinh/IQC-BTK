@@ -689,7 +689,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='10.1';
+const APP_VER='10.3';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]vai=(ql|nk|xem)&c=([^&]+)/),c=null,role=null;
     const dec=v=>JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(v)))));
@@ -2179,6 +2179,7 @@ function eqaEval0(aid){
       const {sdi,dev}=a.kind==='quant'?eqCalc(r):{sdi:r.sdi??null,dev:r.idx!=null&&r.idxMean?(r.idx-r.idxMean)/r.idxMean*100:null};
       const o=out[r.id]={sdi,dev,bias:a.kind==='quant'&&r.value!=null&&r.target!=null?r.value-r.target:null,steps:null,flags:[],status:'ok',att:false,app:'ok'};
       if(r.excluded){o.status=o.app='none';o.flags.push(r.oor?`Không đánh giá: ngoài khoảng đo (báo cáo khác cùng máy ghi ${r.oor})`:'Không đánh giá');return}
+      if(r.grade==='nc'||(r.grade!=='ok'&&r.grade!=='fail'&&a.kind!=='quant'&&EQNC.test(String(r.target??'')))){o.status=o.app='none';o.nc=true;o.flags.push('Nhóm không đồng thuận (No consensus): không đánh giá, không tính là không đạt');return}
       const F=(f,s)=>{o.flags.push(f);if(s==='fail')o.status='fail';else if(o.status!=='fail')o.status='warn'};
       if(a.kind==='quant'){
         if(r.value==null){o.status='none';o.flags.push(r.valueText?`Ngoài khoảng đo (${r.valueText})`:'Chưa có kết quả')}
@@ -2313,6 +2314,8 @@ function eqaHTML(a){
 
 /* ===================== HAI KHU ===================== */
 const EQSTL={ok:'Đạt',warn:'Cảnh báo',fail:'Không đạt',none:'—'};
+/* nhóm không đồng thuận: NCC không xếp loại được, không tính là không đạt */
+const EQNC=/no\s*consensus|non[- ]?consensus|consensus\s+(?:was\s+)?not\s+(?:reached|achieved)|insufficient\s+consensus|không\s+đồng\s+thuận|khong\s+dong\s+thuan/i;
 const EQFS={m1:'1/tháng',m2:'2/tháng',b2:'2 tháng',w2:'2 tuần',q1:'quý',y3:'3/năm',y2:'2/năm',x:'—'};
 function setZone(z,eq){
   UI.mode=z==='eqa'?'eqa':'iqc';localStorage.setItem('iqc.zone',UI.mode);
@@ -2422,7 +2425,7 @@ function eqaEdit(id,aid,focus,prog){
   modal(id?'Sửa kết quả ngoại kiểm':'Nhập kết quả ngoại kiểm',`<div class="row"><label class="fld" style="flex:2 1 240px"><span>Chương trình *</span><select id="qp">${E.programs.map(p=>`<option value="${p.id}" ${p.id===r.programId?'selected':''}>${esc(pLbl(p))}${p.labRef?' ('+esc(p.labRef)+')':''}</option>`).join('')}</select></label><label class="fld" style="flex:2 1 200px"><span>Chất phân tích *</span><select id="qa">${E.analytes.map(a=>`<option value="${a.id}" ${a.id===r.aid?'selected':''}>${esc(a.name)} · ${EQKS[a.kind]}</option>`).join('')}</select></label></div>
   <div class="row" style="margin-top:10px"><label class="fld"><span>Cycle / đợt</span><input id="qc" inputmode="numeric" value="${v(r.cycle)}"></label><label class="fld"><span>Mẫu số</span><input id="qs" value="${v(r.sample)}"></label><label class="fld"><span>Ngày mẫu / ngày báo cáo</span><input type="date" id="qd" value="${r.date?ymd(r.date):''}"></label></div>
   <div id="qk"></div>
-  <div class="row" style="margin-top:10px"><label class="fld"><span>Đánh giá của nhà cung cấp</span><select id="qgr"><option value="">— (app tự đánh giá)</option><option value="ok" ${r.grade==='ok'?'selected':''}>Đạt / Acceptable</option><option value="fail" ${r.grade==='fail'?'selected':''}>Không đạt / Unacceptable</option></select></label></div>
+  <div class="row" style="margin-top:10px"><label class="fld"><span>Đánh giá của nhà cung cấp</span><select id="qgr"><option value="">— (app tự đánh giá)</option><option value="ok" ${r.grade==='ok'?'selected':''}>Đạt / Acceptable</option><option value="fail" ${r.grade==='fail'?'selected':''}>Không đạt / Unacceptable</option><option value="nc" ${r.grade==='nc'?'selected':''}>Không đồng thuận / No consensus (không đánh giá)</option></select></label></div>
   <div class="eqprev" id="qprev"></div>
   <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="qx" ${r.excluded?'checked':''}>Không đánh giá mẫu này (lỗi hoàn nguyên, không trả kết quả…)</label></div>
   <details class="more"><summary>Ghi chú</summary><label class="fld" style="margin-top:8px"><span>Ghi chú</span><input id="qno" value="${v(r.note)}"></label></details>
@@ -2463,7 +2466,7 @@ function eqaEdit(id,aid,focus,prog){
     const o=evalTmp(a.id,tmp);
     if(!o){el.innerHTML='';return}
     el.className='eqprev '+(o.status==='none'?'':o.status);
-    el.innerHTML=(a.kind==='quant'?`${scN(EP($('#qp').value))} = <b>${o.sdi==null?'– (cần SD đánh giá)':fmt(o.sdi,2)}</b> · %DEV = <b>${fmt(o.dev,2)}%</b>${tmp.tdpa>0?` (TDPA ±${tmp.tdpa}%)`:''} · `:'')+`<b>${o.status==='none'?'Chưa đủ thông tin để đánh giá':EQSTL[o.status]}</b>${o.flags.length?' — '+esc(o.flags.join(', ')):''}`};
+    el.innerHTML=(a.kind==='quant'?`${scN(EP($('#qp').value))} = <b>${o.sdi==null?'– (cần SD đánh giá)':fmt(o.sdi,2)}</b> · %DEV = <b>${fmt(o.dev,2)}%</b>${tmp.tdpa>0?` (TDPA ±${tmp.tdpa}%)`:''} · `:'')+`<b>${o.nc?'Không đánh giá':o.status==='none'?'Chưa đủ thông tin để đánh giá':EQSTL[o.status]}</b>${o.flags.length?' — '+esc(o.flags.join(', ')):''}`};
   $('#qa').onchange=kindUI;$('#qp').onchange=kindUI;$('#qgr').onchange=prev;kindUI();
   if(focus){const f=$('#'+focus);if(f)setTimeout(()=>f.focus(),60)}
 }
@@ -2536,7 +2539,7 @@ function eqaBatch(pid,key){
     $('#bt').innerHTML=`<div class="scroll"><table class="qe"><tr><th>Chất phân tích</th><th>KQ nộp</th><th>GTAĐ / KQ tham chiếu</th><th>SD đánh giá</th><th>${sn} (báo cáo)</th><th>Đánh giá NCC</th><th>Kết quả</th></tr>${as.map(a=>{const r=find(p.id,a.id)||{},q=a.kind==='quant',v=x=>x==null?'':esc(x);
       if(r.date&&!dset){$('#bd').value=ymd(r.date);dset=true}
       const dl=a.kind==='semi'?(a.scale||[]):['Âm tính','Dương tính','Không phát hiện','Phát hiện'];
-      return `<tr><td><b>${esc(a.name)}</b><br><small class="muted">${EQKS[a.kind]}${a.unit?' · '+esc(a.unit):''}${r.id?' · đã có':''}</small></td><td><input id="b_${a.id}_v" data-a="${a.id}" value="${q?(r.value!=null?v(r.value):v(r.valueText)):v(r.value)}" ${q?'':`list="bdl_${a.id}"`} aria-label="KQ nộp ${esc(a.name)}"></td><td><input id="b_${a.id}_t" data-a="${a.id}" value="${v(r.target)}" ${q?'inputmode="decimal"':`list="bdl_${a.id}"`} aria-label="GTAĐ ${esc(a.name)}">${q?'':`<datalist id="bdl_${a.id}">${dl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`}</td>${q?`<td><input id="b_${a.id}_sd" data-a="${a.id}" inputmode="decimal" value="${v(r.sdpa)}" aria-label="SD đánh giá ${esc(a.name)}"></td><td><input id="b_${a.id}_sdi" data-a="${a.id}" inputmode="decimal" value="${v(r.sdi)}" aria-label="${sn} ${esc(a.name)}"></td>`:a.kind==='semi'?`<td colspan="2"><input id="b_${a.id}_ac" data-a="${a.id}" value="${v(r.accept)}" placeholder="bậc chấp nhận, vd: 10, 30" aria-label="Bậc chấp nhận ${esc(a.name)}"></td>`:'<td colspan="2"></td>'}<td><select id="b_${a.id}_gr" data-a="${a.id}" aria-label="Đánh giá NCC ${esc(a.name)}"><option value="">—</option><option value="ok" ${r.grade==='ok'?'selected':''}>Đạt</option><option value="fail" ${r.grade==='fail'?'selected':''}>Không đạt</option></select></td><td id="b_${a.id}_o" class="bo"></td></tr>`}).join('')}</table></div>`;
+      return `<tr><td><b>${esc(a.name)}</b><br><small class="muted">${EQKS[a.kind]}${a.unit?' · '+esc(a.unit):''}${r.id?' · đã có':''}</small></td><td><input id="b_${a.id}_v" data-a="${a.id}" value="${q?(r.value!=null?v(r.value):v(r.valueText)):v(r.value)}" ${q?'':`list="bdl_${a.id}"`} aria-label="KQ nộp ${esc(a.name)}"></td><td><input id="b_${a.id}_t" data-a="${a.id}" value="${v(r.target)}" ${q?'inputmode="decimal"':`list="bdl_${a.id}"`} aria-label="GTAĐ ${esc(a.name)}">${q?'':`<datalist id="bdl_${a.id}">${dl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`}</td>${q?`<td><input id="b_${a.id}_sd" data-a="${a.id}" inputmode="decimal" value="${v(r.sdpa)}" aria-label="SD đánh giá ${esc(a.name)}"></td><td><input id="b_${a.id}_sdi" data-a="${a.id}" inputmode="decimal" value="${v(r.sdi)}" aria-label="${sn} ${esc(a.name)}"></td>`:a.kind==='semi'?`<td colspan="2"><input id="b_${a.id}_ac" data-a="${a.id}" value="${v(r.accept)}" placeholder="bậc chấp nhận, vd: 10, 30" aria-label="Bậc chấp nhận ${esc(a.name)}"></td>`:'<td colspan="2"></td>'}<td><select id="b_${a.id}_gr" data-a="${a.id}" aria-label="Đánh giá NCC ${esc(a.name)}"><option value="">—</option><option value="ok" ${r.grade==='ok'?'selected':''}>Đạt</option><option value="fail" ${r.grade==='fail'?'selected':''}>Không đạt</option><option value="nc" ${r.grade==='nc'?'selected':''}>Không đồng thuận</option></select></td><td id="b_${a.id}_o" class="bo"></td></tr>`}).join('')}</table></div>`;
     as.forEach(live)};
   $('#bp').onchange=tb;$('#bc').onchange=tb;$('#bs').onchange=tb;
   const delR=async all=>{const p=EP($('#bp').value),c=cyc(),s=smp();if(c==null)return toast('Nhập cycle / đợt cần xóa');
@@ -3617,7 +3620,7 @@ function eqaTemplate(){
     ['Bias (|KQ − GTAĐ|)','Không','App tự tính, cột này chỉ để xem khi xuất Excel.'],
     ['TDPA %, Khoảng chấp nhận','Không','Định lượng: giới hạn chấp nhận. Khoảng ghi dạng "3.04 - 4.05".'],
     ['Bậc chấp nhận','Không','Bán định lượng: các bậc được chấp nhận, cách nhau dấu phẩy (vd: 10, 30).'],
-    ['Đánh giá NCC','Không','Đạt / Không đạt theo báo cáo của nhà cung cấp (Acceptable / Unacceptable). Có cột này thì app ưu tiên dùng.'],
+    ['Đánh giá NCC','Không','Đạt / Không đạt theo báo cáo của nhà cung cấp (Acceptable / Unacceptable; Không đồng thuận / No consensus = không đánh giá). Có cột này thì app ưu tiên dùng.'],
     ['Nhận định','Không','Ghi chú, nhận định của phòng.'],
     ['',''],
     ['Lưu ý','','Dòng trùng (cùng chương trình, chất phân tích, cycle, mẫu) được bỏ qua. File xuất Excel của app (sheet Ngoại kiểm) cũng nhập lại được.']];
@@ -3634,7 +3637,7 @@ function parseEqaSheet(rows){
   const g=(r,k)=>C[k]>=0?r[C[k]]:undefined,s=x=>x==null?'':String(x).trim();
   const out=[];
   rows.slice(hi+1).forEach((r,i)=>{if(!r||!r.length||!s(g(r,'a'))&&!s(g(r,'v')))return;
-    const it={line:hi+i+2,prog:s(g(r,'p')),provider:s(g(r,'pv')),labRef:s(g(r,'lr')),machine:s(g(r,'mc')),cv:eqN(g(r,'cv')),ct:eqN(g(r,'ct')),matrix:s(g(r,'mt')),freq:freqOf(g(r,'fq')),analyte:s(g(r,'a')),kind:kindOf(g(r,'k')),unit:s(g(r,'u')),cycle:eqN(g(r,'cy')),sample:s(g(r,'s'))===''?null:(typeof g(r,'s')==='number'?g(r,'s'):s(g(r,'s'))),date:parseDT(g(r,'d')),raw:g(r,'v'),tgt:g(r,'t'),sdpa:eqN(g(r,'sd')),sdi:eqN(g(r,'sdi')),dev:eqN(g(r,'dev')),tdpa:eqN(g(r,'td')),range:s(g(r,'rg')),accept:s(g(r,'ac'))||null,grade:/khong dat|unaccept|^fail/.test(fold(g(r,'gr')))?'fail':/dat|accept|^pass/.test(fold(g(r,'gr')))?'ok':'',note:s(g(r,'no')),action:s(g(r,'ax')),err:''};
+    const it={line:hi+i+2,prog:s(g(r,'p')),provider:s(g(r,'pv')),labRef:s(g(r,'lr')),machine:s(g(r,'mc')),cv:eqN(g(r,'cv')),ct:eqN(g(r,'ct')),matrix:s(g(r,'mt')),freq:freqOf(g(r,'fq')),analyte:s(g(r,'a')),kind:kindOf(g(r,'k')),unit:s(g(r,'u')),cycle:eqN(g(r,'cy')),sample:s(g(r,'s'))===''?null:(typeof g(r,'s')==='number'?g(r,'s'):s(g(r,'s'))),date:parseDT(g(r,'d')),raw:g(r,'v'),tgt:g(r,'t'),sdpa:eqN(g(r,'sd')),sdi:eqN(g(r,'sdi')),dev:eqN(g(r,'dev')),tdpa:eqN(g(r,'td')),range:s(g(r,'rg')),accept:s(g(r,'ac'))||null,grade:/dong thuan|consensus/.test(fold(g(r,'gr')))?'nc':/khong dat|unaccept|^fail/.test(fold(g(r,'gr')))?'fail':/dat|accept|^pass/.test(fold(g(r,'gr')))?'ok':'',note:s(g(r,'no')),action:s(g(r,'ax')),err:''};
     if(!it.prog)it.err='Thiếu tên chương trình';else if(!it.analyte)it.err='Thiếu chất phân tích';else if(!it.kind)it.err='Kiểu không hợp lệ';else if(isNaN(it.date))it.err='Ngày mẫu không hợp lệ';
     else if(s(it.raw)===''&&!it.grade)it.err='Thiếu KQ nộp';
     if(!it.err&&it.kind==='quant'){const b=bVal(it.raw);it.value=Number.isNaN(b.v)?null:b.v;it.valueText=b.txt;it.target=eqN(it.tgt);if(Number.isNaN(b.v))it.err='KQ nộp phải là số, hoặc dạng <1.000 / >10000'}
