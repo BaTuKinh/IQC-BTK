@@ -698,7 +698,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.1';
+const APP_VER='11.2';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -3508,6 +3508,34 @@ function parseTtk(text){
   rep.matrix=micro?'Khác':'Huyết thanh';rep.freq='m1';
   return rep;
 }
+/* v11.2: TTKCXN Định nhóm máu (BT…): mỗi "Nội dung" (ABO, Rh(D)) có bảng "Mẫu | Kết quả đơn vị | Kết quả ấn định | Điểm" */
+function btName(s){const k=sqz(s).replace(/\*/g,'');return /abo/.test(k)?'Nhóm máu ABO':/rh/.test(k)?'Nhóm máu Rh(D)':unbreak(s).replace(/\*/g,'').replace(/^định nhóm máu\s*/i,'').trim()}
+function btSplit(rest){const w=rest.split(' '),i=w.lastIndexOf('Rh(D)');
+  if(w[0]==='Rh(D)'&&i>0)return [w.slice(0,i).join(' '),w.slice(i).join(' ')];
+  if(w.length%2===0){const h=w.length/2;return [w.slice(0,h).join(' '),w.slice(h).join(' ')]}
+  return [w[0],w.slice(1).join(' ')]}
+function parseBt(text){
+  const L=text.replace(/\r/g,'').split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).filter(l=>l&&l!=='<<PAGE>>');
+  const rep={provider:'VEQAS',scheme:'',labRef:'',cycle:null,sample:null,date:NaN,issue:NaN,instrument:'',rows:[],multiSample:true};
+  const g=re=>{for(const l of L){const m=re.exec(l);if(m)return m[1].trim()}return ''};
+  rep.scheme=g(/^Mã chương trình\s*:\s*([A-Z0-9]+)/i).toUpperCase();
+  {const c=g(/^Đợt\s*:\s*(\d+)/i);if(c)rep.cycle=+c}
+  rep.unitCode=g(/Mã đơn vị\s*:\s*(\d+)/i);rep.labRef=rep.unitCode;
+  rep.instrument=g(/^(?:Thiết bị|Kỹ thuật(?: của đơn vị)?)\s*:\s*(\S.*)$/i);
+  {const m=/banhanhngay(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(L.map(sqz).join(' '));if(m){rep.issue=new Date(+m[3],+m[2]-1,+m[1]).getTime();rep.date=rep.issue}}
+  let an='',on=false;const seen=new Set();
+  for(const l of L){
+    const nd=/^Nội dung\s*:\s*(.+?)(?:\s+Mã đơn vị.*)?$/i.exec(l);if(nd){an=btName(nd[1]);on=false;continue}
+    if(/^Mẫu(?: số)? Kết quả đơn vị Kết quả ấn định Điểm$/i.test(l)){on=!!an;continue}
+    if(!on)continue;if(/^Điểm đợt/i.test(l)){on=false;continue}
+    const m=/^([A-Z]\d{3,6})(?:\s*-\s*([A-Z]\d{3,6}))?\s+(.+?)\s+(-?\d+(?:[.,]\d+)?)$/.exec(l);if(!m)continue;
+    const key=an+'|'+m[1];if(seen.has(key))continue;seen.add(key);
+    const [v,t]=btSplit(m[3]);
+    rep.rows.push({analyte:an,kind:'qual',sample:m[1],value:v,target:t,grade:EQNC.test(t)?'nc':sqz(v)===sqz(t)?'ok':'fail',note:'Điểm '+m[4]+(m[2]?' · bộ mẫu '+m[1]+' - '+m[2]:'')});
+  }
+  rep.progName='VEQAS '+rep.scheme;rep.code=rep.scheme||undefined;rep.machine=rep.instrument?'Nhóm máu ('+rep.instrument+')':'Nhóm máu';rep.matrix='Máu toàn phần';rep.freq='q1';
+  return rep;
+}
 /* ---- VEQAS (Trung tâm Kiểm chuẩn XN TP.HCM): trang 1 + bảng z-score trang cuối ---- */
 function parseVeqas(text){
   const T0=text.replace(/\r/g,'').replace(/[ \t]+/g,' ');
@@ -3665,7 +3693,7 @@ function parseEqaPdf(text,file){
   else if(/SEROLOGY|Your Qualitative Result/i.test(text))rep=parseRiqasSero(text);
   else if(/URINALYSIS LABORATORY REF/.test(text)&&/Target Categories/.test(text))rep=parseRiqasUrine(text);
   else if(/RIQAS|Randox|LABORATORY REF/i.test(text))rep=parseRiqas2(text);
-  else if(/KIỂM CHUẨN|Kiểm chuẩn|VEQAS|NGOẠI KIỂM TRA/.test(text)||/kiemchuan|ngoaikiemtra/.test(sqz(text.slice(0,600)))){rep=parseVeqas(text);if(!rep.rows.length){const q=parseTtk(text);if(q.rows.length)rep=q}}
+  else if(/KIỂM CHUẨN|Kiểm chuẩn|VEQAS|NGOẠI KIỂM TRA/.test(text)||/kiemchuan|ngoaikiemtra/.test(sqz(text.slice(0,600)))){rep=parseVeqas(text);if(!rep.rows.length){const q=parseTtk(text);if(q.rows.length)rep=q}if(!rep.rows.length&&/nhommau/.test(sqz(text))){const b=parseBt(text);if(b.rows.length)rep=b}}
   else rep={provider:'',rows:[],err:'Chưa nhận ra mẫu báo cáo (hiện đọc được RIQAS, RIQAS Serology, RIQAS Urinalysis, VEQAS / Trung tâm Kiểm chuẩn: định lượng, định tính, vi sinh, NRL, UK NEQAS, Lao quốc gia Xpert). Hãy dùng mẫu Excel.'};
   rep.file=file;
   if(rep.provider==='NRL'){const fe=/(20\d{2})(\d{3})(?:\D*\.pdf)?$/i.exec(String(file).replace(/\.[^.]+$/,''));if(fe)rep.cycle=Number(fe[1]+fe[2]);else if(!isNaN(rep.date)){const d=new Date(rep.date);rep.cycle=Number(d.getFullYear()+String(d.getMonth()+1).padStart(3,'0'));rep.cycleGuess=true}}
