@@ -639,6 +639,11 @@ kbd{display:inline-block;padding:0 6px;border:1px solid var(--line2);border-bott
 body.m-lich #zone,body.m-lich #gstat,body.m-lich header [data-act=gsearch],body.m-lich header [data-act=report],body.m-lich header [data-act=data],body.m-lich #menuBtn,body.m-lich #side{display:none!important}
 body.m-lich header .brand{margin-right:auto}body.m-lich .app{grid-template-columns:minmax(0,1fr);max-width:1200px}
 .modebar.lich{background:#eaf6f1;color:#0d5c43}.modebar.lich a{color:#0d5c43;font-weight:700;text-decoration:none;border:1px solid #b9dccd;border-radius:8px;padding:4px 10px;background:#fff}
+.stm{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--soft,var(--bg))}
+.stm .bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 6px}.stm .bar i{display:block;height:100%;border-radius:99px;background:var(--ok)}
+.stm.warn .bar i{background:var(--warn)}.stm.fail .bar i{background:var(--fail)}.stm .row2{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute)}.stm b{color:var(--ink)}
+.stsub{display:flex;align-items:center;gap:6px;margin:10px 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}.stsub:first-of-type{margin-top:0}.stsub span{font-weight:600;background:var(--line);border-radius:99px;padding:0 7px;color:var(--ink2)}
+.brg .sgh h3{margin:0;font-size:15px}.brg .ovc{box-shadow:none}
 </style>
 </head>
 <body>
@@ -693,8 +698,34 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='10.7';
+const APP_VER='10.9';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
+/* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
+   IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
+   localStorage tự chuyển sang; chỉ xóa bản cũ sau khi đã ghi xong. Trình duyệt không có IndexedDB thì dùng localStorage như trước. */
+const BIGK=k=>/^iqc\.(v1|demo\.v1|lich\.v1)(\.base)?$/.test(k);
+const LSX=(()=>{const L=localStorage,mem=new Map(),tomb=k=>'iqc.del.'+k;let db=null,ok=false,chain=Promise.resolve(),err=0;
+  const open=()=>new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open('iqc',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))});
+  const tx=(mode,fn)=>new Promise((res,rej)=>{const t=db.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q?q.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('abort'))});
+  const put=(k,v)=>{chain=chain.then(()=>tx('readwrite',s=>v==null?s.delete(k):s.put(v,k))).then(()=>{if(v==null)L.removeItem(tomb(k))}).catch(e=>{console.warn('IndexedDB',e);if(Date.now()-err>8000){err=Date.now();try{toast('Không lưu được vào trình duyệt: '+(e&&e.name||'lỗi'))}catch(_){}}});return chain};
+  const sum=k=>{if(k!=='iqc.v1'||typeof S==='undefined'||!S)return;try{const e=S.eqa||{};L.setItem('iqc.sum',JSON.stringify({nd:(S.devices||[]).length,nt:(S.tests||[]).length,np:(e.programs||[]).length,nr:(e.results||[]).length}))}catch(_){}};
+  return{
+    get ok(){return ok},
+    async init(keys){
+      try{db=await open();ok=true}catch(e){ok=false;return}
+      for(const k of keys){try{
+        if(L.getItem(tomb(k))){await tx('readwrite',s=>s.delete(k));L.removeItem(k);L.removeItem(tomb(k));continue}
+        let v=await tx('readonly',s=>s.get(k));const old=L.getItem(k);
+        if(old!=null){if(v==null){await tx('readwrite',s=>s.put(old,k));v=old}L.removeItem(k)}
+        if(v!=null&&!mem.has(k))mem.set(k,v)}catch(e){console.warn('IndexedDB init',k,e)}}
+      try{if(!DEMO&&!LICH&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
+    },
+    getItem(k){if(!BIGK(k)||!ok)return L.getItem(k);return mem.has(k)?mem.get(k):null},
+    setItem(k,v){v=String(v);if(!BIGK(k)||!ok){L.setItem(k,v);sum(k);return}mem.set(k,v);put(k,v);sum(k)},
+    removeItem(k){if(!BIGK(k)){L.removeItem(k);return}L.removeItem(k);mem.delete(k);if(k==='iqc.v1')L.removeItem('iqc.sum');L.setItem(tomb(k),'1');if(ok)put(k,null)},
+    flush(){return chain},sum,
+    size(k){const v=this.getItem(k);return v?new Blob([v]).size:0}
+  }})();
 const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]vai=(ql|nk|xem)&c=([^&]+)/),c=null,role=null;
     const dec=v=>JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(v)))));
     if(m){role={ql:'admin',nk:'staff',xem:'view'}[m[1]];c=dec(m[2])}
@@ -703,15 +734,15 @@ const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]va
       else{/* link ngắn v9.6: #nk=<token>&r=<repo>[&b=nhánh][&p=file] */const P=new URLSearchParams(h.slice(1)),t=decodeURIComponent(m[2]);
         c={token:/^(github_pat_|gh[a-z]_)/.test(t)?t:'github_pat_'+t,repo:P.get('r')||'',branch:P.get('b')||'main',path:P.get('p')||'data.json',site:location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'')};
         if(!c.repo)c=null}}
-    if(role&&c){const old=JSON.parse(localStorage.getItem('iqc.gh')||'{}');
-      if(old.repo&&old.repo!==c.repo)localStorage.removeItem('iqc.v1');
-      if(role==='view')localStorage.removeItem('iqc.v1');
-      localStorage.setItem('iqc.gh',JSON.stringify({repo:c.repo,branch:c.branch||'main',path:c.path||'data.json',token:c.token,auto:role!=='view',site:c.site||''}));
-      if(role==='admin')localStorage.removeItem('iqc.mode');else localStorage.setItem('iqc.mode',role);setup=true}}catch(e){}
-  const q=new URLSearchParams(location.search),z=q.get('zone');if(z==='iqc'||z==='eqa')localStorage.setItem('iqc.zone',z);
+    if(role&&c){const old=JSON.parse(LSX.getItem('iqc.gh')||'{}');
+      if(old.repo&&old.repo!==c.repo)LSX.removeItem('iqc.v1');
+      if(role==='view')LSX.removeItem('iqc.v1');
+      LSX.setItem('iqc.gh',JSON.stringify({repo:c.repo,branch:c.branch||'main',path:c.path||'data.json',token:c.token,auto:role!=='view',site:c.site||''}));
+      if(role==='admin')LSX.removeItem('iqc.mode');else LSX.setItem('iqc.mode',role);setup=true}}catch(e){}
+  const q=new URLSearchParams(location.search),z=q.get('zone');if(z==='iqc'||z==='eqa')LSX.setItem('iqc.zone',z);
   if(setup){location.replace('index.html');return 'setup'}
   if(z){q.delete('zone');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q.toString().replace(/=$/,'').replace(/=&/g,'&'):''))}
-  if(q.has('lich'))return 'lich';if(q.has('demo'))return 'demo';const v=localStorage.getItem('iqc.mode');return v==='view'||v==='staff'?v:'admin'})();
+  if(q.has('lich'))return 'lich';if(q.has('demo'))return 'demo';const v=LSX.getItem('iqc.mode');return v==='view'||v==='staff'?v:'admin'})();
 const VIEW=MODE==='view',DEMO=MODE==='demo',STAFF=MODE==='staff',LICH=MODE==='lich';
 const LS=DEMO?'iqc.demo.v1':LICH?'iqc.lich.v1':'iqc.v1',GH='iqc.gh';
 const HOME=DEMO||LICH?'demo.html':'index.html';
@@ -762,14 +793,19 @@ const advKey=f=>f.startsWith('2-2s')?'2-2s':f.startsWith('Lệch ')?'step-dev':f
 
 let S={version:1,devices:[],tests:[],results:[],events:[],log:[],eqa:{programs:[],results:[]}};
 const addLog=(t,text)=>{(S.log??=[]).push({id:uid(),ts:Date.now(),testId:t.id,text})};
-let UI={cal:{f:'fol',v:'agenda',q:'',k:'',y:null,m:null},eqBy:localStorage.getItem('iqc.eqBy')||'mac',mode:localStorage.getItem('iqc.zone')==='eqa'?'eqa':'iqc',eq:{v:'ov',id:null},deviceId:null,testId:null,lastN:40,sel:'n40',from:'',to:'',flash:null,showAll:false};
+let UI={cal:{f:'fol',v:'agenda',q:'',k:'',y:null,m:null},eqBy:LSX.getItem('iqc.eqBy')||'mac',mode:LSX.getItem('iqc.zone')==='eqa'?'eqa':'iqc',eq:{v:'ov',id:null},deviceId:null,testId:null,lastN:40,sel:'n40',from:'',to:'',flash:null,showAll:false};
 const T=id=>S.tests.find(t=>t.id===id), D=id=>S.devices.find(d=>d.id===id);
 
 /* ---------- lưu trữ ---------- */
-function loadLocal(){try{const j=localStorage.getItem(LS);if(j){S=JSON.parse(j);S.events??=[];S.log??=[];return true}}catch(e){}return false}
+function loadLocal(){try{const j=LSX.getItem(LS);if(j){S=JSON.parse(j);S.events??=[];S.log??=[];return true}}catch(e){}return false}
 let pushTimer=null;
-function save(){eqDirty();S.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('Không lưu được vào trình duyệt')}
-  const c=ghCfg();if(!VIEW&&c.auto&&c.token&&c.repo){clearTimeout(pushTimer);pushTimer=setTimeout(()=>ghPush(c).then(()=>{modeBar();if(!STAFF)toast('Đã đẩy lên GitHub')}).catch(e=>toast('Lỗi GitHub: '+e.message)),4000)}}
+function save(){eqDirty();S.updatedAt=Date.now();let J='';try{J=JSON.stringify(S);LSX.setItem(LS,J)}catch(e){toast('Không lưu được vào trình duyệt')}
+  const c=ghCfg();if(!VIEW&&c.auto&&c.token&&c.repo){clearTimeout(pushTimer);pushTimer=setTimeout(pushNow,15000)}
+  stWarn(J.length)}
+/* gom nhiều lần lưu thành một lần đẩy GitHub (15 giây sau lần lưu cuối, hoặc ngay khi chuyển cửa sổ/thẻ khác) */
+function pushNow(){if(!pushTimer)return;clearTimeout(pushTimer);pushTimer=null;const c=ghCfg();if(VIEW||!c.auto||!c.token||!c.repo)return;
+  ghPush(c).then(()=>{modeBar();if(!STAFF)toast('Đã đẩy lên GitHub')}).catch(e=>toast('Lỗi GitHub: '+e.message))}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pushNow()});addEventListener('pagehide',pushNow);
 function toast(msg,o){const t=$('#toast');t.textContent=msg;const u=(o===true||o?.undo||/^Đã xóa/.test(msg))&&UNDO.s&&Date.now()-UNDO.t<15000;
   if(u){const b=document.createElement('button');b.className='tundo';b.textContent='Hoàn tác';b.onclick=()=>{t.classList.remove('on');undoRun()};t.append(b)}
   t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),u?8000:3200)}
@@ -1166,7 +1202,7 @@ function sumHTML(t,res,out){
 }
 function entryHTML(t){
   if(!t.levels.length)return'';
-  const d=t.dec??2,dr=defaultReason(t),op=localStorage.getItem('iqc.op')||'';
+  const d=t.dec??2,dr=defaultReason(t),op=LSX.getItem('iqc.op')||'';
   const f=t.levels.map(l=>`<label class="fld"><span>${esc(l.name)}${l.lot?` <small class="muted">· lô ${esc(l.lot)}</small>`:''}</span>${t.type==='quant'?`<input name="v_${l.id}" inputmode="decimal" autocomplete="off" placeholder="${esc(t.unit||'giá trị')}" aria-label="${esc(l.name)}" data-m="${l.mean}" data-s="${l.sd}" aria-describedby="lv_${l.id}">`:`<select name="v_${l.id}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}<small>Mục tiêu: ${t.type==='quant'?fmt(l.mean,d)+' ± '+fmt(l.sd,d):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+' bậc)':'')}</small>${t.type==='quant'?`<span class="live" id="lv_${l.id}" aria-live="polite"></span>`:''}</label>`).join('');
   return `<form id="entryForm" class="entry" data-test="${t.id}" novalidate><h3>${I('edit')} Nhập kết quả QC</h3><div class="row lvrow">${f}</div><div class="row metarow" style="margin-top:12px"><label class="fld"><span>Ngày giờ</span><input type="datetime-local" name="dt" value="${nowLocal()}" required></label><label class="fld"><span>Lý do chạy QC</span><select name="reason">${REASONS.map(x=>`<option ${x===dr?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input name="op" autocomplete="off" value="${esc(op)}"></label><label class="fld" style="flex:2 1 220px"><span>Ghi chú</span><input name="note" autocomplete="off"></label><button class="pri savebtn" type="submit">${I('check')} Lưu kết quả</button></div>${dr!=='Thường quy'?`<div class="muted" style="font-size:12.5px;margin-top:8px">Lý do chạy được gợi ý tự động: <b>${esc(dr)}</b></div>`:''}</form>`;
 }
@@ -1240,7 +1276,7 @@ async function addRun(fd,form){
   if(ext.length&&!await ask(`Giá trị rất xa mean (>5SD):\n${ext.join('\n')}\n\nCó thể gõ nhầm số, dấu thập phân hoặc đơn vị. Vẫn lưu?`,{ok:'Vẫn lưu'}))return;
   const dup=added.filter(a=>S.results.some(r=>r.testId===a.testId&&r.levelId===a.levelId&&Math.floor(r.ts/6e4)===Math.floor(a.ts/6e4)));
   if(dup.length&&!await ask(`Đã có kết quả của ${dup.map(a=>a.levelName).join(', ')} lúc ${fmtDT(ts)}.\nLưu thêm một kết quả trùng thời điểm?`,{ok:'Vẫn lưu'}))return;
-  localStorage.setItem('iqc.op',fd.get('op')||'');
+  LSX.setItem('iqc.op',fd.get('op')||'');
   S.results.push(...added);save();
   const {out}=evalTest(t),ids=new Set(added.map(r=>r.id));
   const flagged=added.filter(r=>out[r.id].flags.length);
@@ -1333,9 +1369,21 @@ function editTest(id,deviceId){
   draw();
 }
 
+/* ---------- dung lượng dữ liệu (v10.8) ---------- */
+const ST_LIM=5*1024*1024; /* ngưỡng nên chia file theo năm (giai đoạn 2); cũng là giới hạn localStorage nếu không có IndexedDB */
+const fmtMB=b=>b<1048576?(b/1024).toFixed(0)+' KB':b<1073741824?(b/1048576).toFixed(b<10*1048576?2:1)+' MB':(b/1073741824).toFixed(1).replace('.0','')+' GB';
+function stInfo(){const raw=JSON.stringify(S),b=new Blob([raw]).size,e=S.eqa||{};return{b,pct:Math.min(100,b/ST_LIM*100),nIqc:(S.results||[]).length,nEqa:(e.results||[]).length}}
+function stWarn(len){try{if(DEMO||LICH||!len)return;const n=len*1.15/ST_LIM;const lv=n>=.9?90:n>=.7?70:0,k='iqc.stw';if(lv&&+(LSX.getItem(k)||0)<lv){LSX.setItem(k,lv);toast(`Dữ liệu đã khoảng ${lv}% ngưỡng 5 MB. Vào Dữ liệu / GitHub → Dung lượng để xem.`)}}catch(e){}}
+async function stMeter(el){if(!el)return;const i=stInfo(),cls=i.pct>=80?'fail':i.pct>=50?'warn':'';let est='';
+  try{if(navigator.storage&&navigator.storage.estimate){const q=await navigator.storage.estimate();if(q&&q.quota)est=`Trình duyệt cho phép trang này dùng tới <b>${fmtMB(q.quota)}</b>, đang dùng ${fmtMB(q.usage||0)}.`}}catch(e){}
+  const where=LSX.ok?'IndexedDB (dung lượng lớn, ghi chạy nền)':'localStorage (giới hạn khoảng 5 MB)';
+  const tip=i.pct>=80?'Nên chia dữ liệu theo năm (giai đoạn 2) để file luôn nhỏ, đồng bộ nhanh.':i.pct>=50?'Còn dùng tốt. Khi vượt 80% nên chia dữ liệu theo năm.':'Còn rất thoải mái.';
+  el.className='stm '+cls;
+  el.innerHTML=`<div><b>Dữ liệu của khoa: ${fmtMB(i.b)}</b> / ngưỡng 5 MB (${i.pct.toFixed(i.pct<10?1:0)}%) · ${tip}</div><div class="bar"><i style="width:${Math.max(1,i.pct).toFixed(1)}%"></i></div>
+  <div class="row2"><span>Nội kiểm: <b>${i.nIqc.toLocaleString('vi-VN')}</b> kết quả</span><span>Ngoại kiểm: <b>${i.nEqa.toLocaleString('vi-VN')}</b> kết quả</span><span>Lưu trên máy: ${where}</span></div>${est?`<div class="row2" style="margin-top:4px"><span>${est}</span></div>`:''}`}
 function dataDialog(){
   const c=ghCfg();
-  modal('Dữ liệu & đồng bộ GitHub',`<h2>Sao lưu</h2><div class="row"><button id="bExp">Tải xuống JSON</button><button id="bImp">Nạp từ file JSON…</button><button id="bCsv">Xuất tất cả CSV</button><button id="bXlsx">Xuất tất cả Excel</button></div>
+  modal('Dữ liệu & đồng bộ GitHub',`<h2>Dung lượng</h2><div id="stMeter" class="stm">Đang đo…</div><h2 style="margin-top:18px">Sao lưu</h2><div class="row"><button id="bExp">Tải xuống JSON</button><button id="bImp">Nạp từ file JSON…</button><button id="bCsv">Xuất tất cả CSV</button><button id="bXlsx">Xuất tất cả Excel</button></div>
   <div class="row" style="margin-top:8px"><button id="bImpX">Nhập từ Excel / CSV…</button><button id="bTpl">Tải file Excel mẫu</button></div><input type="file" id="fXl" accept=".xlsx,.csv,.txt,.xls" style="display:none"><input type="file" id="fImp" accept="application/json,.json" style="display:none">
   <h2 style="margin-top:18px">Chia sẻ</h2><p class="muted" style="font-size:13px;margin-top:0">Tạo link theo vai trò (quản lý, nhân viên nội kiểm, chỉ xem) và link dùng thử với dữ liệu mẫu cho người ngoài.</p><p><button type="button" id="bShare">${I('globe')} Chia sẻ phần mềm…</button></p><h2 style="margin-top:18px">Đồng bộ GitHub</h2><p class="muted" style="font-size:13px;margin-top:0">Dữ liệu được ghi vào một file JSON trong repo của bạn. Token chỉ lưu trong trình duyệt này. Nên dùng <b>fine-grained token</b> chỉ cấp quyền <i>Contents: Read and write</i> cho đúng repo này.</p>
   <div class="row"><label class="fld"><span>Repo (chủ/tên)</span><input id="gr" value="${esc(c.repo||'')}" placeholder="ten-github/ten-repo"></label><label class="fld"><span>Nhánh</span><input id="gb" value="${esc(c.branch||'main')}"></label><label class="fld"><span>Đường dẫn file</span><input id="gp" value="${esc(c.path||'data.json')}"></label></div>
@@ -1343,8 +1391,8 @@ function dataDialog(){
   <div class="chk" style="margin:10px 0"><label><input type="checkbox" id="ga" ${c.auto?'checked':''}>Tự động đẩy lên GitHub sau mỗi lần lưu</label></div>
   <div class="row"><button id="gPush" class="pri">${I('up')} Đẩy lên GitHub</button><button id="gPull">${I('down')} Tải từ GitHub</button></div>
   <h2 style="margin-top:18px">Nguy hiểm</h2><button class="danger" id="bClr">Xóa toàn bộ dữ liệu trong trình duyệt</button>`,null);
-  const rd=()=>{const o={...ghCfg(),repo:$('#gr').value.trim(),branch:$('#gb').value.trim()||'main',path:$('#gp').value.trim()||'data.json',token:$('#gt').value.trim(),auto:$('#ga').checked};localStorage.setItem(GH,JSON.stringify(o));return o};
-  $('#bShare').onclick=shareDlg;
+  const rd=()=>{const o={...ghCfg(),repo:$('#gr').value.trim(),branch:$('#gb').value.trim()||'main',path:$('#gp').value.trim()||'data.json',token:$('#gt').value.trim(),auto:$('#ga').checked};LSX.setItem(GH,JSON.stringify(o));return o};
+  $('#bShare').onclick=shareDlg;stMeter($('#stMeter'));
   $('#bExp').onclick=()=>dl('iqc-data.json',JSON.stringify(S,null,1),'application/json');
   $('#bCsv').onclick=()=>csv(null);
   $('#bXlsx').onclick=()=>exportXlsx(null);
@@ -1354,7 +1402,7 @@ function dataDialog(){
   $('#bImp').onclick=()=>$('#fImp').click();
   $('#fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=normalize(JSON.parse(await f.text()));if(!await ask('Thay toàn bộ dữ liệu hiện tại bằng nội dung file này?'))return;S=d;UI.testId=null;save();render();$('#m').close();toast('Đã nạp dữ liệu')}catch(err){toast('Lỗi: '+err.message)}};
   $('#gPush').onclick=async()=>{const c=rd();if(!c.repo||!c.token)return toast('Cần nhập repo và token');toast('Đang đẩy…');try{try{await ghPush(c)}catch(e){if(e.code==='CONFLICT'&&await ask(e.message+'\n\nVẫn ghi đè dữ liệu trên GitHub bằng dữ liệu của máy này?'))await ghPush(c,true);else throw e}toast('Đã đẩy lên GitHub')}catch(e){toast('Lỗi GitHub: '+e.message)}};
-  $('#gPull').onclick=async()=>{const c=rd();if(!c.repo)return toast('Cần nhập repo');if(!await ask('Thay dữ liệu hiện tại bằng bản trên GitHub?'))return;toast('Đang tải…');try{S=normalize(await ghPull(c));setSync(S.updatedAt||0);setBase(S);localStorage.setItem(LS,JSON.stringify(S));UI.testId=S.tests[0]?.id||null;render();$('#m').close();toast('Đã tải từ GitHub')}catch(e){toast('Lỗi GitHub: '+e.message)}};
+  $('#gPull').onclick=async()=>{const c=rd();if(!c.repo)return toast('Cần nhập repo');if(!await ask('Thay dữ liệu hiện tại bằng bản trên GitHub?'))return;toast('Đang tải…');try{S=normalize(await ghPull(c));setSync(S.updatedAt||0);setBase(S);LSX.setItem(LS,JSON.stringify(S));UI.testId=S.tests[0]?.id||null;render();$('#m').close();toast('Đã tải từ GitHub')}catch(e){toast('Lỗi GitHub: '+e.message)}};
   $('#ga').onchange=rd;
   $('#bClr').onclick=async()=>{if(await ask('Xóa TOÀN BỘ thiết bị, xét nghiệm, kết quả trong trình duyệt này? (không ảnh hưởng bản trên GitHub)')){S={version:1,devices:[],tests:[],results:[],events:[],log:[]};UI.testId=null;save();render();$('#m').close()}};
 }
@@ -1845,8 +1893,8 @@ function reportTest(t,range){
 function reportDialog(){
   const t=T(UI.testId);
   if(!S.tests.length){toast('Chưa có xét nghiệm nào');return}
-  modal('Báo cáo nội kiểm (in / lưu PDF)',`<div class="row"><label class="fld"><span>Phạm vi</span><select id="rs">${t?`<option value="test">Xét nghiệm đang chọn (${esc(t.name)})</option><option value="device">Tất cả xét nghiệm của ${esc(D(t.deviceId)?.name||'')}</option>`:''}<option value="lab">Toàn phòng (mọi thiết bị)</option></select></label><label class="fld"><span>Thời gian</span><select id="rp"><option value="month">Tháng này</option><option value="prev">Tháng trước</option><option value="30">30 ngày gần nhất</option><option value="all">Tất cả</option></select></label></div><label class="fld" style="margin-top:10px"><span>Tên phòng / đơn vị (hiện ở đầu báo cáo)</span><input id="rl" value="${esc(localStorage.getItem('iqc.lab')||'')}"></label><p class="muted" style="font-size:13px">Báo cáo mở ngay trong app. Bấm “In / Lưu PDF” rồi chọn “Lưu dưới dạng PDF”. Trên điện thoại: Chia sẻ → In → PDF.</p>`,
-  ()=>{const lab=$('#rl').value.trim();localStorage.setItem('iqc.lab',lab);openReport($('#rs').value,$('#rp').value,lab)},{saveLabel:'Tạo báo cáo'});
+  modal('Báo cáo nội kiểm (in / lưu PDF)',`<div class="row"><label class="fld"><span>Phạm vi</span><select id="rs">${t?`<option value="test">Xét nghiệm đang chọn (${esc(t.name)})</option><option value="device">Tất cả xét nghiệm của ${esc(D(t.deviceId)?.name||'')}</option>`:''}<option value="lab">Toàn phòng (mọi thiết bị)</option></select></label><label class="fld"><span>Thời gian</span><select id="rp"><option value="month">Tháng này</option><option value="prev">Tháng trước</option><option value="30">30 ngày gần nhất</option><option value="all">Tất cả</option></select></label></div><label class="fld" style="margin-top:10px"><span>Tên phòng / đơn vị (hiện ở đầu báo cáo)</span><input id="rl" value="${esc(LSX.getItem('iqc.lab')||'')}"></label><p class="muted" style="font-size:13px">Báo cáo mở ngay trong app. Bấm “In / Lưu PDF” rồi chọn “Lưu dưới dạng PDF”. Trên điện thoại: Chia sẻ → In → PDF.</p>`,
+  ()=>{const lab=$('#rl').value.trim();LSX.setItem('iqc.lab',lab);openReport($('#rs').value,$('#rp').value,lab)},{saveLabel:'Tạo báo cáo'});
 }
 function openReport(scope,period,lab){
   const t0=T(UI.testId),range=periodRange(period);
@@ -1863,7 +1911,7 @@ function openReport(scope,period,lab){
 }
 
 /* ---------- GitHub ---------- */
-const ghCfg=()=>{if(DEMO||LICH)return{};try{return JSON.parse(localStorage.getItem(GH)||'{}')}catch(e){return{}}};
+const ghCfg=()=>{if(DEMO||LICH)return{};try{return JSON.parse(LSX.getItem(GH)||'{}')}catch(e){return{}}};
 const b64=s=>btoa(unescape(encodeURIComponent(s)));
 const ghUrl=c=>`https://api.github.com/repos/${c.repo}/contents/${c.path.split('/').map(encodeURIComponent).join('/')}`;
 /* ---- gộp dữ liệu 3 chiều theo từng mục (id): bản máy này, bản trên GitHub, mốc lần đồng bộ trước (lưu dạng mã băm) ---- */
@@ -1874,8 +1922,8 @@ const gP=(o,p)=>p.reduce((a,k)=>a?.[k],o),sP=(o,p,v)=>{let a=o;p.slice(0,-1).for
 const MSKIP=new Set(['updatedAt','version','devices','tests','results','events','log','eqa']),EQSKIP=new Set(['programs','results','analytes','_mig','_ver','_fixedShift']);
 const objKeys=(L,R)=>[...new Set([...Object.keys(L||{}),...Object.keys(R||{})].filter(k=>!MSKIP.has(k)).map(k=>[k])),...new Set([...Object.keys(L?.eqa||{}),...Object.keys(R?.eqa||{})].filter(k=>!EQSKIP.has(k)))].map(k=>Array.isArray(k)?k:['eqa',k]);
 function baseOf(D){const b={};MSEC.forEach(p=>{const m={};(gP(D,p)||[]).forEach(x=>{if(x&&x.id!=null)m[x.id]=JH(x)});b[p.join('.')]=m});objKeys(D,D).forEach(p=>b[p.join('.')]=JH(gP(D,p)));return b}
-const setBase=D=>{try{localStorage.setItem(LS+'.base',JSON.stringify(baseOf(D)))}catch(e){}};
-const getBase=()=>{try{return JSON.parse(localStorage.getItem(LS+'.base')||'null')}catch(e){return null}};
+const setBase=D=>{try{LSX.setItem(LS+'.base',JSON.stringify(baseOf(D)))}catch(e){}};
+const getBase=()=>{try{return JSON.parse(LSX.getItem(LS+'.base')||'null')}catch(e){return null}};
 function mergeData(L,R,B){const O=JSON.parse(JSON.stringify(R)),st={add:0,keep:0};
   MSEC.forEach(p=>{if(STAFF&&p[0]==='eqa')return;const k=p.join('.'),b=B?.[k]||{},la=gP(L,p)||[],ra=gP(R,p)||[],lm=new Map(la.map(x=>[x.id,x])),rm=new Map(ra.map(x=>[x.id,x])),seen=new Set(),out=[];
     [...la,...ra].forEach(x=>{if(!x||x.id==null||seen.has(x.id))return;seen.add(x.id);const l=lm.get(x.id),r=rm.get(x.id),bh=b[x.id];let v=null;
@@ -1893,18 +1941,18 @@ async function ghPull(c){
   if(!r.ok)throw new Error(r.status===404?'không thấy file/repo (404)':'HTTP '+r.status);
   return JSON.parse(await r.text());
 }
-const setSync=v=>{const c=ghCfg();c.lastSync=v;localStorage.setItem(GH,JSON.stringify(c))};
+const setSync=v=>{const c=ghCfg();c.lastSync=v;LSX.setItem(GH,JSON.stringify(c))};
 async function ghPush(c,force){
   const H={Accept:'application/vnd.github+json',Authorization:'Bearer '+c.token};
   if(!force){
     let remote=null;try{remote=await ghPull(c)}catch(e){}
     if(remote&&(remote.updatedAt||0)!==(c.lastSync??-1)&&((c.lastSync!=null&&(remote.updatedAt||0)>c.lastSync)||(c.lastSync==null&&((remote.results||[]).length||(remote.eqa?.results||[]).length)))){
-      S=normalize(mergeData(S,normalize(remote),getBase()));localStorage.setItem(LS,JSON.stringify(S));try{eqDirty();render()}catch(e){}
+      S=normalize(mergeData(S,normalize(remote),getBase()));LSX.setItem(LS,JSON.stringify(S));try{eqDirty();render()}catch(e){}
     }
   }
   const g=await fetch(ghUrl(c)+'?ref='+encodeURIComponent(c.branch),{headers:H});
   let sha;if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error('HTTP '+g.status);
-  const body={message:'Cập nhật dữ liệu nội kiểm '+fmtDT(Date.now()),content:b64(JSON.stringify(S,null,1)),branch:c.branch};if(sha)body.sha=sha;
+  const body={message:'Cập nhật dữ liệu nội kiểm '+fmtDT(Date.now()),content:b64(JSON.stringify(S)),branch:c.branch};if(sha)body.sha=sha;
   const p=await fetch(ghUrl(c),{method:'PUT',headers:H,body:JSON.stringify(body)});
   if(!p.ok){if((p.status===409||p.status===422)&&!force&&!ghPush._re){ghPush._re=1;try{return await ghPush(c)}finally{ghPush._re=0}}let m='HTTP '+p.status;try{m=(await p.json()).message||m}catch(e){}throw new Error(m)}
   setSync(S.updatedAt||0);setBase(S);VS.t=Date.now();VS.err='';
@@ -1914,11 +1962,11 @@ async function bootSync(force){
   const pick=()=>{UI.testId=S.tests.find(t=>t.id===UI.testId)?UI.testId:null};
   try{
     const r=normalize(await ghPull(c)),last=c.lastSync==null?-1:c.lastSync,ru=r.updatedAt||0;VS.t=Date.now();VS.err='';
-    if(VIEW){if(ru!==(S.updatedAt||0)||(!S.results.length&&!(S.eqa?.results||[]).length)){S=r;setSync(ru);localStorage.setItem(LS,JSON.stringify(S));eqDirty();pick();render()}modeBar();return}
+    if(VIEW){if(ru!==(S.updatedAt||0)||(!S.results.length&&!(S.eqa?.results||[]).length)){S=r;setSync(ru);LSX.setItem(LS,JSON.stringify(S));eqDirty();pick();render()}modeBar();return}
     const dirty=last<0?(S.results.length>0||(S.eqa?.results||[]).length>0):(S.updatedAt||0)>last;
     if(ru<=last){modeBar();if(force&&dirty)await ghPush(c);return}
-    if(dirty){S=normalize(mergeData(S,r,getBase()));localStorage.setItem(LS,JSON.stringify(S));eqDirty();pick();render();modeBar();toast('Đã gộp dữ liệu mới từ máy khác');if(c.auto||force)await ghPush(c,true);return}
-    S=r;setSync(ru);setBase(S);localStorage.setItem(LS,JSON.stringify(S));eqDirty();pick();render();modeBar();toast('Đã cập nhật dữ liệu mới từ GitHub');
+    if(dirty){S=normalize(mergeData(S,r,getBase()));LSX.setItem(LS,JSON.stringify(S));eqDirty();pick();render();modeBar();toast('Đã gộp dữ liệu mới từ máy khác');if(c.auto||force)await ghPush(c,true);return}
+    S=r;setSync(ru);setBase(S);LSX.setItem(LS,JSON.stringify(S));eqDirty();pick();render();modeBar();toast('Đã cập nhật dữ liệu mới từ GitHub');
   }catch(e){VS.err=e.message;modeBar()}
 }
 
@@ -1944,7 +1992,7 @@ document.addEventListener('click',async e=>{
   if(a==='data'&&(VIEW||DEMO||STAFF)){modeDlg();return}
   if(a==='syncNow'){toast('Đang đồng bộ…');await bootSync(true);toast(VS.err?'Lỗi: '+VS.err:'Đã đồng bộ dữ liệu');return}
   if(a==='appReload'){location.reload();return}
-  if(a==='demoReset'){if(await ask('Xóa mọi thay đổi trong bản dùng thử và nạp lại dữ liệu mẫu?',{ok:'Làm lại'})){localStorage.removeItem(LS);location.reload()}return}
+  if(a==='demoReset'){if(await ask('Xóa mọi thay đổi trong bản dùng thử và nạp lại dữ liệu mẫu?',{ok:'Làm lại'})){LSX.removeItem(LS);location.reload()}return}
   if(a==='demoExit'){location.href='index.html';return}
   if(a==='quick')quickEntry(id);
   else if(a==='eqaImport')eqaImport(id);
@@ -1992,7 +2040,7 @@ document.addEventListener('click',async e=>{
   else if(a==='calPick')calPickDlg();
   else if(a==='eqSch'){UI.eqCmp=null;UI.eqFlt='';UI.eqBy='sch';setZone('eqa',{v:'sch',id})}
   else if(a==='eqVal'){UI.eqVal=id;renderMain()}
-  else if(a==='eqBy'){UI.eqBy=id;localStorage.setItem('iqc.eqBy',id);renderSideEqa()}
+  else if(a==='eqBy'){UI.eqBy=id;LSX.setItem('iqc.eqBy',id);renderSideEqa()}
   else if(a==='eqaEntry')eqaEntry();
   else if(a==='toTodo'){const el=$('#todo');if(el){el.scrollIntoView({behavior:'smooth',block:'start'});const f=el.querySelector(`.tdi.${id}`);if(f)setTimeout(()=>f.focus({preventScroll:true}),400)}}
   else if(a==='gsearch')gSearch();
@@ -2322,7 +2370,7 @@ const EQSTL={ok:'Đạt',warn:'Cảnh báo',fail:'Không đạt',none:'—'};
 const EQNC=/no\s*consensus|non[- ]?consensus|consensus\s+(?:was\s+)?not\s+(?:reached|achieved)|insufficient\s+consensus|không\s+đồng\s+thuận|khong\s+dong\s+thuan/i;
 const EQFS={m1:'1/tháng',m2:'2/tháng',b2:'2 tháng',w2:'2 tuần',q1:'quý',y3:'3/năm',y2:'2/năm',x:'—'};
 function setZone(z,eq){
-  UI.mode=z==='eqa'?'eqa':'iqc';localStorage.setItem('iqc.zone',UI.mode);
+  UI.mode=z==='eqa'?'eqa':'iqc';LSX.setItem('iqc.zone',UI.mode);
   if(eq)UI.eq={v:eq.v||'ov',id:eq.id||null};
   UI.q='';document.body.classList.remove('menu');$('#menuBtn').setAttribute('aria-expanded','false');
   render();window.scrollTo({top:0,behavior:'instant'});
@@ -2575,6 +2623,11 @@ function machineList(){
   return [...m.values()].sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
 }
 const findMac=k=>machineList().find(m=>m.key===k);
+/* v10.9 · hãng máy: đoán từ tên máy / model / ghi chú (vd "Abbott Alinity c", "R cobas 5800", "Beckman AU5820") */
+const BRANDS=[['Abbott',/abbott|alinity|architect|\bglp\b/],['Roche',/roche|cobas|elecsys/],['Beckman Coulter',/beckman|\bau ?\d{3,4}\b|\bdx[ic]\b|unicel|access ?2/],['Siemens',/siemens|atellica|advia|immulite|centaur|dimension/],['Sysmex',/sysmex|hiscl|\bxn-?\d|\bcs-?\d/],['Fujirebio',/fujirebio|lumipulse/],['DiaSorin',/diasorin|liaison/],['Mindray',/mindray|\bbs-?\d|\bcl-?\d/],['Snibe',/snibe|maglumi/],['Bio-Rad',/bio-?rad|\bd-?10\b|variant/],['Tosoh',/tosoh|\bhlc\b|\bg8\b|\bg11\b/],['Cepheid',/cepheid|genexpert|\bxpert/],['Ortho',/ortho|vitros/],['Thermo Fisher',/thermo|indiko|konelab/],['Arkray',/arkray|adams/],['Gonotec',/gonotec|osmomat/]];
+function macBrand(m){const t=fold([m.inst,m.label,...m.progs.map(p=>[p.instrument,p.note,p.mach,p.machine].join(' '))].join(' '));for(const [b,re] of BRANDS)if(re.test(t))return b;return 'Khác'}
+function brandGroups(M){const g=new Map();M.forEach(m=>{const b=macBrand(m);if(!g.has(b))g.set(b,[]);g.get(b).push(m)});
+  return [...g.entries()].sort((a,b)=>(a[0]==='Khác')-(b[0]==='Khác')||b[1].length-a[1].length||a[0].localeCompare(b[0]))}
 function worst(sts){return sts.includes('fail')?'fail':sts.includes('warn')?'warn':sts.includes('ok')?'ok':'none'}
 const macStatus=m=>worst(m.progs.map(progStatus));
 /* chương trình mà mỗi đợt gồm nhiều mẫu (NRL A–E, UK NEQAS 261-1/261-2): hiển thị theo đợt */
@@ -2671,24 +2724,29 @@ function schemeList(){
   const m=new Map();EQ().programs.forEach(p=>{const k=sKey(p);if(!m.has(k))m.set(k,{key:k,name:p.name,provider:p.provider||'',code:schemeCode(p),progs:[]});m.get(k).progs.push(p)});
   return [...m.values()].map(s=>{const rs=EQ().results.filter(r=>s.progs.some(p=>p.id===r.programId)),last=rs.length?rs.reduce((a,b)=>b.date>a.date?b:a):null;
     const inR=last?rs.filter(r=>String(r.cycle)===String(last.cycle)&&(s.progs.some(isMulti)||String(r.sample)===String(last.sample))):[];
-    const st=worst(inR.map(r=>eqaEval(r.aid)[r.id]?.status||'none'));s.last=last;s.lastSt=inR.length?st:'none';s.nfail=inR.filter(r=>eqaEval(r.aid)[r.id]?.status==='fail').length;return s})
+    const st=worst(inR.map(r=>eqaEval(r.aid)[r.id]?.status||'none'));s.nt=s.progs.reduce((n,p)=>n+progAnalytes(p).length,0);s.last=last;s.lastSt=inR.length?st:'none';s.nfail=inR.filter(r=>eqaEval(r.aid)[r.id]?.status==='fail').length;return s})
     .sort((a,b)=>(a.provider+a.name).localeCompare(b.provider+b.name));
 }
 const findScheme=k=>schemeList().find(s=>s.key===k);
+/* v10.9 · xếp chương trình: nhiều xét nghiệm thực hiện nhất lên trước (tổng số chất phân tích trên mọi máy) */
+const sOrd=(a,b)=>(b.nt||0)-(a.nt||0)||b.progs.length-a.progs.length||String(a.code).localeCompare(String(b.code));
+/* NRL: tách nhóm sinh học phân tử và miễn dịch */
+const SSUB=['Sinh học phân tử','Miễn dịch'];
+const sSub=s=>normQ(s.provider||'')==='nrl'?(/molecular|pcr|\bnat\b|viral load|\bdna\b|\brna\b|sinh hoc phan tu/i.test(fold(s.name))?SSUB[0]:SSUB[1]):'';
 const PROV_ORD=['RIQAS','VEQAS','NRL','UK NEQAS','TTKCXN TP.HCM','CAP','Bio-Rad EQAS','Khác'];
 const provOrd=p=>{const i=PROV_ORD.findIndex(x=>normQ(x)===normQ(p));return i<0?90:i};
 function sTile(s){const ms=s.progs.some(isMulti),solo=s.last&&(s.last.sample==null||s.last.sample==='');
   const nS=ms&&s.last?new Set(progsRes(s.progs).filter(r=>String(r.cycle)===String(s.last.cycle)).map(r=>String(r.sample))).size:0;
   const big=!s.last?'–':ms||solo?cycFmt(s.last.cycle):`${s.last.cycle??''}-${s.last.sample}`;
   const nm=String(s.name).replace(/^(RIQAS|VEQAS|NRL|UK NEQAS|CAP)\s*/i,'');
-  return `<button class="stile ${s.lastSt}" data-act="eqSch" data-id="${esc(s.key)}" title="${esc(s.provider+' · '+nm)} · ${s.progs.length} máy${s.last?' · đợt gần nhất '+fmtDMY(s.last.date):''}"><span class="sttl"><b>${esc(s.code)}</b><span class="badge ${s.lastSt==='none'?'':s.lastSt}">${EQSTL[s.lastSt]}</span></span><span class="stnm">${esc(nm)}</span><span class="stn">${esc(String(big))}</span><span class="std">${s.last?fmtD(s.last.date):'chưa có kết quả'} · ${s.progs.length} máy${ms&&s.last?` · ${nS} mẫu`:''}${s.nfail?` · <b>${s.nfail} KĐ</b>`:''}</span></button>`}
+  return `<button class="stile ${s.lastSt}" data-act="eqSch" data-id="${esc(s.key)}" title="${esc(s.provider+' · '+nm)} · ${s.progs.length} máy · ${s.nt} xét nghiệm${s.last?' · đợt gần nhất '+fmtDMY(s.last.date):''}"><span class="sttl"><b>${esc(s.code)}</b><span class="badge ${s.lastSt==='none'?'':s.lastSt}">${EQSTL[s.lastSt]}</span></span><span class="stnm">${esc(nm)}</span><span class="stn">${esc(String(big))}</span><span class="std">${s.last?fmtD(s.last.date):'chưa có kết quả'} · ${s.progs.length} máy${ms&&s.last?` · ${nS} mẫu`:''} · ${s.nt} XN${s.nfail?` · <b>${s.nfail} KĐ</b>`:''}</span></button>`}
 const progsRes=ps=>ps.flatMap(p=>progRes(p.id));
 function sampleTiles(S){
   if(!S.length)return'';
   const pv=[...new Set(S.map(s=>s.provider||'Khác'))].sort((a,b)=>provOrd(a)-provOrd(b)||a.localeCompare(b));
-  return `<div class="pvgrid">${pv.map(p=>{const L=S.filter(s=>(s.provider||'Khác')===p).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  return `<div class="pvgrid">${pv.map(p=>{const L=S.filter(s=>(s.provider||'Khác')===p).sort(sOrd),subs=SSUB.filter(x=>L.some(s=>sSub(s)===x));
     const c=k=>L.filter(s=>s.lastSt===k).length,nf=c('fail'),nw=c('warn'),no=c('ok'),nm=new Set(L.flatMap(s=>s.progs.map(x=>mKey(x)))).size;
-    return `<section class="sgp" style="flex:${Math.min(L.length,4)} 1 ${Math.min(L.length,4)*184+28}px"><div class="sgh"><h3>${esc(p)}</h3><span class="muted">${L.length} chương trình · ${nm} máy</span><span class="spacer"></span>${nf?`<span class="badge fail">${nf} không đạt</span>`:''}${nw?`<span class="badge warn">${nw} cảnh báo</span>`:''}${no?`<span class="badge ok">${no} đạt</span>`:''}</div><div class="stiles">${L.map(sTile).join('')}</div></section>`}).join('')}</div>`;
+    return `<section class="sgp" style="flex:${Math.min(L.length,4)} 1 ${Math.min(L.length,4)*184+28}px"><div class="sgh"><h3>${esc(p)}</h3><span class="muted">${L.length} chương trình · ${nm} máy</span><span class="spacer"></span>${nf?`<span class="badge fail">${nf} không đạt</span>`:''}${nw?`<span class="badge warn">${nw} cảnh báo</span>`:''}${no?`<span class="badge ok">${no} đạt</span>`:''}</div>${subs.length>1?subs.map(x=>`<div class="stsub">${esc(x)}<span>${L.filter(s=>sSub(s)===x).length}</span></div><div class="stiles">${L.filter(s=>sSub(s)===x).map(sTile).join('')}</div>`).join(''):`<div class="stiles">${L.map(sTile).join('')}</div>`}</section>`}).join('')}</div>`;
 }
 const qualShort=v=>{if(/^no result$/i.test(v||''))return'Không KQ';const t=String(v||'');if(/Không có MTB/i.test(t))return'MTB −';if(/Có MTB/i.test(t))return 'MTB +'+(/không xác định kháng/i.test(t)?' · RR ?':/không kháng RMP/i.test(t)?' · RR −':/kháng RMP/i.test(t)?' · RR +':'');const k=qualKey(v);return k==='#0'?'Âm':k==='#1'?'Dương':String(v??'–')};
 /* đơn vị: chuẩn hóa cách viết, lưu theo từng kết quả (mỗi chương trình / máy có thể dùng đơn vị riêng) */
@@ -2767,12 +2825,14 @@ function renderSideEqa(){
   {const n=calTodo().length;h+=`<button class="navov ${v==='cal'?'on':''}" data-act="eqCal" ${v==='cal'?'aria-current="page"':''}>${I('cal')} Lịch ngoại kiểm${n?` <span class="badge warn" style="margin-left:auto" title="Mốc sắp tới hoặc quá hạn">${n}</span>`:''}</button>`}
   h+=`<div class="sbseg" role="group" aria-label="Xem theo"><button data-act="eqBy" data-id="mac" aria-pressed="${by==='mac'}">Theo máy</button><button data-act="eqBy" data-id="sch" aria-pressed="${by==='sch'}">Theo chương trình</button></div>`;
   if(by==='mac'){const ms=machineList().filter(m=>!q||m.label.toLowerCase().includes(q)||m.inst.toLowerCase().includes(q)||m.progs.some(p=>p.name.toLowerCase().includes(q)||(p.labRef||'').includes(q)));
-    if(ms.length){h+='<div class="dev">';ms.forEach(m=>{const st=macStatus(m),on=(v==='mac'&&id===m.key)||(v==='prog'&&m.progs.some(p=>p.id===id)),over=m.progs.some(p=>eqaNext(p)?.over);
-      h+=`<div class="t ${on?'on':''}" data-act="eqMac" data-id="${esc(m.key)}" role="button" tabindex="0" ${on?'aria-current="page"':''}><span class="dot ${st}" role="img" aria-label="${EQSTL[st]}" title="${EQSTL[st]}"></span><span class="tn" title="${esc(m.label+(m.inst?' · '+m.inst:''))}">${esc(m.label)}</span>${over?`<span class="due" title="Có chương trình quá hạn mẫu" role="img" aria-label="Quá hạn mẫu" style="color:var(--fail)">${I('clock')}</span>`:''}<span class="tg" title="Chương trình trên máy: ${esc(m.progs.map(schemeCode).join(', '))}">${esc(m.progs.map(schemeCode).join(' · '))}</span></div>`});h+='</div>'}
+    if(ms.length){brandGroups(ms).forEach(([br,L])=>{h+=`<div class="dev"><h3><span class="dn">${esc(br)}</span><span>${L.length} máy</span></h3>`;L.forEach(m=>{const st=macStatus(m),on=(v==='mac'&&id===m.key)||(v==='prog'&&m.progs.some(p=>p.id===id)),over=m.progs.some(p=>eqaNext(p)?.over);
+      h+=`<div class="t ${on?'on':''}" data-act="eqMac" data-id="${esc(m.key)}" role="button" tabindex="0" ${on?'aria-current="page"':''}><span class="dot ${st}" role="img" aria-label="${EQSTL[st]}" title="${EQSTL[st]}"></span><span class="tn" title="${esc(m.label+(m.inst?' · '+m.inst:''))}">${esc(m.label)}</span>${over?`<span class="due" title="Có chương trình quá hạn mẫu" role="img" aria-label="Quá hạn mẫu" style="color:var(--fail)">${I('clock')}</span>`:''}<span class="tg" title="Chương trình trên máy: ${esc(m.progs.map(schemeCode).join(', '))}">${esc(m.progs.map(schemeCode).join(' · '))}</span></div>`});h+='</div>'})}
     else h+=`<div class="muted" style="padding:10px;font-size:13px">${q?`Không tìm thấy “${esc(UI.q)}”.`:'Chưa có chương trình ngoại kiểm.'}</div>`}
   else{const ss=schemeList().filter(s=>!q||(s.provider+' '+s.name+' '+s.code).toLowerCase().includes(q));
-    if(ss.length){[...new Set(ss.map(s=>s.provider||'Khác'))].forEach(pv=>{h+=`<div class="dev"><h3><span class="dn">${esc(pv)}</span></h3>`;
-      ss.filter(s=>(s.provider||'Khác')===pv).forEach(s=>{const on=v==='sch'&&id===s.key;
+    if(ss.length){const grp=[];[...new Set(ss.map(s=>s.provider||'Khác'))].sort((a,b)=>provOrd(a)-provOrd(b)||a.localeCompare(b)).forEach(pv=>{const L=ss.filter(s=>(s.provider||'Khác')===pv).sort(sOrd),subs=SSUB.filter(x=>L.some(s=>sSub(s)===x));
+      if(subs.length>1)subs.forEach(x=>grp.push([pv+' · '+x,L.filter(s=>sSub(s)===x)]));else grp.push([pv,L])});
+      grp.forEach(([pv,L])=>{h+=`<div class="dev"><h3><span class="dn">${esc(pv)}</span></h3>`;
+      L.forEach(s=>{const on=v==='sch'&&id===s.key;
         h+=`<div class="t ${on?'on':''}" data-act="eqSch" data-id="${esc(s.key)}" role="button" tabindex="0" ${on?'aria-current="page"':''}><span class="dot ${s.lastSt}" role="img" aria-label="${EQSTL[s.lastSt]}" title="Đợt gần nhất: ${EQSTL[s.lastSt]}"></span><span class="scode sm">${esc(s.code)}</span><span class="tn" title="${esc(s.name)}">${esc(s.name.replace(/^(RIQAS|VEQAS|NRL)\s*/i,''))}</span><span class="tg" title="Số máy">${s.progs.length} máy</span></div>`});h+='</div>'})}
     else h+=`<div class="muted" style="padding:10px;font-size:13px">${q?`Không tìm thấy “${esc(UI.q)}”.`:'Chưa có chương trình ngoại kiểm.'}</div>`}
   h+=`<div class="sblinks"><button class="sm ghost" data-act="eqaProgs">${I('list')} Danh sách chương trình</button><button class="sm ghost" data-act="eqaAnaList">${I('flask')} Chất phân tích</button><button class="sm ghost" data-act="eqRpt">${I('download')} Phiếu tổng kết (Excel)</button></div>`;
@@ -2840,9 +2900,12 @@ function renderEqaPage(){
   const TD=[...eqTodo(P),...eqSameDir(),...calTodo()];h+=todoSum(TD);
   h+=`<div class="head" style="margin:4px 0 8px"><h2 style="font-size:16px">Đợt mẫu gần nhất theo chương trình</h2></div>`+sampleTiles(schemeList());
   h+=todoBox(TD,10);
-  h+=`<div class="ovgrid macgrid">${M.map(m=>{const st=macStatus(m),last=EQ().results.filter(r=>m.progs.some(p=>p.id===r.programId)).reduce((a,b)=>!a||b.date>a.date?b:a,null),
+  const mcard=m=>{const st=macStatus(m),last=EQ().results.filter(r=>m.progs.some(p=>p.id===r.programId)).reduce((a,b)=>!a||b.date>a.date?b:a,null),
     nf=m.progs.reduce((n,p)=>n+progAnalytes(p).filter(a=>{const s=eqaSeries(a.id,p.id),r=s[s.length-1];return r&&eqaEval(a.id)[r.id]?.status==='fail'}).length,0),na=new Set(m.progs.flatMap(p=>progAnalytes(p).map(a=>a.id))).size;
-    return `<button class="ovc ${st==='none'?'':st}" data-act="eqMac" data-id="${esc(m.key)}"><span class="oh"><span class="on">${esc(m.label)}</span><span class="badge ${st==='none'?'':st}">${EQSTL[st]}</span></span>${m.inst?`<span class="os">${esc(m.inst)}</span>`:''}<span class="os">${esc(m.progs.map(p=>p.name).join(' · '))}</span><span class="os">${na} chất phân tích${last?` · đợt gần nhất ${fmtDMY(last.date)}`:''}${nf?` · <b style="color:var(--fail)">${nf} không đạt</b>`:''}</span></button>`}).join('')}</div>`;
+    return `<button class="ovc ${st==='none'?'':st}" data-act="eqMac" data-id="${esc(m.key)}"><span class="oh"><span class="on">${esc(m.label)}</span><span class="badge ${st==='none'?'':st}">${EQSTL[st]}</span></span>${m.inst?`<span class="os">${esc(m.inst)}</span>`:''}<span class="os">${esc(m.progs.map(p=>p.name).join(' · '))}</span><span class="os">${na} chất phân tích${last?` · đợt gần nhất ${fmtDMY(last.date)}`:''}${nf?` · <b style="color:var(--fail)">${nf} không đạt</b>`:''}</span></button>`};
+  if(M.length){h+=`<div class="head" style="margin:18px 0 8px"><h2 style="font-size:16px">Theo hệ thống máy</h2><span class="muted" style="font-size:13px">${M.length} máy · nhóm theo hãng</span></div>`;
+    h+='<div class="pvgrid">'+brandGroups(M).map(([br,L])=>{const c=k=>L.filter(m=>macStatus(m)===k).length,nf=c('fail'),nw=c('warn'),no=c('ok');
+      return `<section class="sgp brg" style="flex:${Math.min(L.length,4)} 1 ${Math.min(L.length,4)*250+30}px"><div class="sgh"><h3>${esc(br)}</h3><span class="muted">${L.length} máy</span><span class="spacer"></span>${nf?`<span class="badge fail">${nf} không đạt</span>`:''}${nw?`<span class="badge warn">${nw} cảnh báo</span>`:''}${no?`<span class="badge ok">${no} đạt</span>`:''}</div><div class="ovgrid macgrid">${L.map(mcard).join('')}</div></section>`}).join('')+'</div>'}
   $('#main').innerHTML=h+'</div>';
 }
 function eqaEntry(){
@@ -3695,7 +3758,7 @@ function eqaReport(t,range){
 function quickEntry(deviceId){
   const dev=D(deviceId),tests=S.tests.filter(t=>t.deviceId===deviceId&&t.levels.length);
   if(!tests.length){toast('Thiết bị chưa có xét nghiệm nào có mức QC');return}
-  const op=localStorage.getItem('iqc.op')||'';
+  const op=LSX.getItem('iqc.op')||'';
   const rows=tests.map(t=>{const dd=t.dec??2,dr=defaultReason(t);
     return `<tr class="qh"><td colspan="3"><span class="dot ${testStatus(t)}"></span> <b>${esc(t.name)}</b> <small class="muted">${esc(t.unit||typeName[t.type])}${dr!=='Thường quy'?' · gợi ý lý do: '+esc(dr):''}</small></td></tr>`+t.levels.map(l=>`<tr><td>${esc(l.name)}${l.lot?`<br><small class="muted">lô ${esc(l.lot)}</small>`:''}</td><td class="muted" style="font-size:13px;white-space:nowrap">${t.type==='quant'?fmt(l.mean,dd)+' ± '+fmt(l.sd,dd):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+')':'')}</td><td>${t.type==='quant'?`<input name="v_q_${t.id}_${l.id}" inputmode="decimal" autocomplete="off" data-m="${l.mean}" data-s="${l.sd}" aria-label="${esc(t.name+' '+l.name)}" placeholder="${esc(t.unit||'giá trị')}"><span class="live" id="lv_q_${t.id}_${l.id}"></span>`:`<select name="v_q_${t.id}_${l.id}" aria-label="${esc(t.name+' '+l.name)}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}</td></tr>`).join('')}).join('');
   modal('Nhập nhanh QC · '+dev.name,`<form id="qeForm" class="qe" onsubmit="return false"><div class="row metarow"><label class="fld"><span>Ngày giờ chạy</span><input type="datetime-local" id="qedt" value="${nowLocal()}"></label><label class="fld"><span>Lý do chạy QC</span><select id="qer"><option value="">Theo gợi ý từng xét nghiệm</option>${REASONS.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input id="qeop" value="${esc(op)}" autocomplete="off"></label></div>
@@ -3713,7 +3776,7 @@ function quickEntry(deviceId){
     if(!all.length)return merr('Chưa nhập kết quả nào');
     if(ts>Date.now()+10*6e4&&!await ask(`Ngày giờ đang ở tương lai (${fmtDT(ts)}). Vẫn lưu?`,{ok:'Vẫn lưu'}))return false;
     if(ext.length&&!await ask(`Giá trị rất xa mean (>5SD):\n${ext.join('\n')}\n\nCó thể gõ nhầm. Vẫn lưu?`,{ok:'Vẫn lưu'}))return false;
-    localStorage.setItem('iqc.op',opv);
+    LSX.setItem('iqc.op',opv);
     S.results.push(...all.map(x=>x.r));save();STC=new Map();
     const sum=tests.map(t=>{const mine=all.filter(x=>x.t===t).map(x=>x.r);if(!mine.length)return null;const {out}=evalTest(t),fl=mine.filter(r=>out[r.id].flags.length);
       const st=fl.some(r=>out[r.id].status==='fail')?'fail':fl.length?'warn':'ok';return{t,n:mine.length,st,txt:fl.map(r=>`${r.levelName}: ${out[r.id].flags.join(', ')}`).join(' · ')}}).filter(Boolean);
@@ -3740,12 +3803,12 @@ function modeDlg(){
     <p>${VS.err?`<span style="color:var(--fail)">Lần đồng bộ gần nhất bị lỗi: ${esc(VS.err)}.</span>`:VS.t?`Đồng bộ lần cuối: ${fmtDT(VS.t)}.`:''}</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="syncNow">${I('down')} Đồng bộ ngay</button><button id="bExpS">${I('download')} Tải xuống JSON</button><button id="bQuit" class="danger">Thoát vai trò trên máy này</button></p>`,null);
     $('#bExpS').onclick=()=>dl('iqc-data.json',JSON.stringify(S,null,1),'application/json');
-    $('#bQuit').onclick=async()=>{if(!await ask('Xóa cấu hình nhân viên và dữ liệu đã tải trên máy này? (dữ liệu chưa đồng bộ sẽ mất)',{ok:'Thoát',danger:true}))return;localStorage.removeItem('iqc.mode');localStorage.removeItem(GH);localStorage.removeItem('iqc.v1');localStorage.removeItem('iqc.v1.base');location.href='index.html'};return}
+    $('#bQuit').onclick=async()=>{if(!await ask('Xóa cấu hình nhân viên và dữ liệu đã tải trên máy này? (dữ liệu chưa đồng bộ sẽ mất)',{ok:'Thoát',danger:true}))return;LSX.removeItem('iqc.mode');LSX.removeItem(GH);LSX.removeItem('iqc.v1');LSX.removeItem('iqc.v1.base');location.href='index.html'};return}
   if(VIEW){const c=ghCfg();modal('Chế độ chỉ xem',`<p style="margin-top:0">Máy này đang xem dữ liệu của phòng xét nghiệm từ <b>${esc(c.repo||'?')}</b>. Dữ liệu tự cập nhật khi mở app, khi quay lại cửa sổ và mỗi 5 phút.</p>
     <p>${VS.err?`<span style="color:var(--fail)">Lần tải gần nhất bị lỗi: ${esc(VS.err)}.</span> Nếu lỗi kéo dài, nhờ quản lý gửi lại link mới.`:VS.t?`Cập nhật lần cuối: ${fmtDT(VS.t)}.`:''}</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="syncNow">${I('down')} Tải dữ liệu mới</button><button id="bQuit" class="danger">Thoát chế độ xem trên máy này</button></p>
     <p class="muted" style="font-size:13px">Xem, lọc, in báo cáo và xuất Excel vẫn dùng được. Nhập, sửa, xóa chỉ quản lý làm được.</p>`,null);
-    $('#bQuit').onclick=async()=>{if(!await ask('Xóa link xem và dữ liệu đã tải trên máy này?',{ok:'Thoát',danger:true}))return;localStorage.removeItem('iqc.mode');localStorage.removeItem(GH);localStorage.removeItem('iqc.v1');location.href='index.html'};return}
+    $('#bQuit').onclick=async()=>{if(!await ask('Xóa link xem và dữ liệu đã tải trên máy này?',{ok:'Thoát',danger:true}))return;LSX.removeItem('iqc.mode');LSX.removeItem(GH);LSX.removeItem('iqc.v1');location.href='index.html'};return}
   modal('Bản dùng thử',`<p style="margin-top:0">Đây là bản dùng thử với <b>dữ liệu mẫu</b> (vài thiết bị nội kiểm, vài chương trình ngoại kiểm và lịch ngoại kiểm chung). Mọi thao tác đều dùng được, thay đổi chỉ lưu trên máy này và không ảnh hưởng dữ liệu thật của ai.</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="demoReset">Làm lại dữ liệu mẫu</button><button id="bDx">${I('download')} Tải xuống JSON</button></p>`,null);
   $('#bDx').onclick=()=>dl('iqc-dung-thu.json',JSON.stringify(S,null,1),'application/json')}
@@ -3772,17 +3835,18 @@ function shareDlg(){const c=ghCfg();let base=siteBase();
       ln=(k,t)=>t&&c.repo?base+'#'+k+'='+encodeURIComponent(t.replace(/^github_pat_/,''))+'&r='+c.repo+((c.branch||'main')!=='main'?'&b='+encodeURIComponent(c.branch):'')+((c.path||'data.json')!=='data.json'?'&p='+encodeURIComponent(c.path):''):'';
     $('#shQ').value=ln('ql',tw);$('#shN').value=ln('nk',tn);$('#shV').value=ln('xem',tr);
     $('#shD').value=base+'demo.html';$('#shL').value=base+'lich.html';$('#shH').value=base;
-    if(location.protocol!=='file:'||base!==SITE0){const g=ghCfg();g.site=base;localStorage.setItem(GH,JSON.stringify(g))}};
+    if(location.protocol!=='file:'||base!==SITE0){const g=ghCfg();g.site=base;LSX.setItem(GH,JSON.stringify(g))}};
   ['#shB','#shTw','#shTn','#shTr'].forEach(x=>$(x).oninput=mk);mk();
   $$('[data-cp]').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.cp),v=i.value;if(!v)return toast('Chưa có link: dán token trước');navigator.clipboard?.writeText(v).then(()=>toast('Đã sao chép link'),()=>{i.select();document.execCommand('copy');toast('Đã sao chép link')})})}
-async function verCheck(){const seen=localStorage.getItem('iqc.ver');if(seen&&seen!==APP_VER)setTimeout(()=>toast(`Đã cập nhật lên phiên bản ${APP_VER}`),1200);localStorage.setItem('iqc.ver',APP_VER);
+async function verCheck(){const seen=LSX.getItem('iqc.ver');if(seen&&seen!==APP_VER)setTimeout(()=>toast(`Đã cập nhật lên phiên bản ${APP_VER}`),1200);LSX.setItem('iqc.ver',APP_VER);
   const chk=async()=>{try{const r=await fetch('version.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APP_VER&&!$('#verbar')){const b=document.createElement('div');b.id='verbar';b.className='verbar';b.innerHTML=`${I('zap')}<span>Có phiên bản mới <b>${esc(j.v)}</b>${j.note?' · '+esc(j.note):''}</span><button class="sm pri" data-act="appReload">Cập nhật ngay</button>`;document.body.append(b)}}catch(e){}};
   if(location.protocol.startsWith('http')){setTimeout(chk,8000);setInterval(chk,30*60e3)}}
 
 /* ---------- khởi động ---------- */
 (async()=>{
-  if(!loadLocal()){
-    if(DEMO)try{const r=await fetch('demo.json',{cache:'no-store'});if(r.ok){S=normalize(await r.json());localStorage.setItem(LS,JSON.stringify(S))}}catch(e){}
+  await LSX.init([LS,LS+'.base']);
+  if(loadLocal())LSX.sum(LS);else{
+    if(DEMO)try{const r=await fetch('demo.json',{cache:'no-store'});if(r.ok){S=normalize(await r.json());LSX.setItem(LS,JSON.stringify(S))}}catch(e){}
   }
   if(LICH){const c=CAL();c._q426=1;const seen=c._seen??=[];Object.keys(CALP).forEach(k=>{if(!seen.includes(k)){seen.push(k);if(!c.src.includes(k))c.src.push(k)}});UI.mode='eqa';UI.eq={v:'cal',id:null};save()}
   $('#menuBtn').innerHTML=I('menu');paintIcons();

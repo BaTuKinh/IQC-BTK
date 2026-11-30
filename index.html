@@ -388,13 +388,13 @@ footer b{color:var(--ink2)}
 <script>
 /* link thiết lập vai trò cũ (#xem=, #vai=) và ?demo: chuyển đúng trang */
 (function(){var h=location.hash;if(/[#&](xem|vai|ql|nk)=/.test(h)){location.replace('app.html'+h);return}if(/[?&]demo\b/.test(location.search)){location.replace('demo.html');return}
- try{var m=localStorage.getItem('iqc.mode'),g=JSON.parse(localStorage.getItem('iqc.gh')||'{}'),d=JSON.parse(localStorage.getItem('iqc.v1')||'null'),w=document.getElementById('who');
+ try{var m=localStorage.getItem('iqc.mode'),g=JSON.parse(localStorage.getItem('iqc.gh')||'{}'),d=JSON.parse(localStorage.getItem('iqc.sum')||localStorage.getItem('iqc.v1')||'null'),w=document.getElementById('who');
   var role=m==='staff'?'Nhân viên nội kiểm':m==='view'?'Chỉ xem':g.repo&&g.token?'Quản lý':'';
   var html='';
   if(role){html='<span class="role">'+role+'</span>'+(m==='staff'?'Nội kiểm nhập được, ngoại kiểm chỉ xem.':m==='view'?'Xem nội kiểm và ngoại kiểm, không chỉnh sửa.':'Toàn quyền nội kiểm, ngoại kiểm, lịch và báo cáo.')}
   else if(d){html='<span class="role">Dùng trên máy này</span>Dữ liệu đang lưu trong trình duyệt, chưa đồng bộ GitHub. Vào phần mềm → <b>Dữ liệu / GitHub</b> để cài đồng bộ.'}
   else{html='<b>Máy này chưa được thiết lập.</b> Nếu bạn là nhân viên khoa, nhờ quản lý gửi link. Muốn xem thử: <a href="demo.html">mở bản dùng thử</a>.'}
-  if(d){var nd=(d.devices||[]).length,nt=(d.tests||[]).length,e=d.eqa||{},np=(e.programs||[]).length,nr=(e.results||[]).length,ls=g.lastSync?new Date(g.lastSync):null;
+  if(d){var e=d.eqa||{},nd=d.nd!=null?d.nd:(d.devices||[]).length,nt=d.nt!=null?d.nt:(d.tests||[]).length,np=d.np!=null?d.np:(e.programs||[]).length,nr=d.nr!=null?d.nr:(e.results||[]).length,ls=g.lastSync?new Date(g.lastSync):null;
    html+='<div class="st"><span>'+nd+' thiết bị · '+nt+' xét nghiệm nội kiểm</span><span>'+np+' chương trình ngoại kiểm · '+nr+' kết quả</span>'+(ls?'<span>đồng bộ: '+ls.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</span>':'')+'</div>'}
   w.innerHTML=html;w.hidden=false}catch(e){}
 })();
