@@ -666,7 +666,7 @@ header [data-act=data].syncbad{position:relative}header [data-act=data].syncbad:
 .cday .hl{font-size:10.5px;line-height:13px;color:#b4232c;font-weight:650;text-align:left;padding:4px 0 0 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0}
 .cmd.hol{background:#fdeeee}.cmd.hol .dn{color:#b4232c;font-weight:700}.cmc.hol{background:#fdeeee;border:1px solid #e9a3a7}
 .hlg{display:inline-block;padding:2px 9px;border-radius:6px;background:#fdeeee;color:#b4232c;font-weight:650;border:1px solid #f1c4c7}
-.mlopt{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}.mlpv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;max-height:52vh;overflow:auto;outline:none}.mlpv:focus{border-color:var(--accent)}
+.mlopt{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}.mlpv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;max-height:52vh;overflow:auto;outline:none}.mlpv :is(table,tr,th,td,ul,li,p,b,i,span,br){all:revert}.mlpv:focus{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -721,7 +721,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='12.1';
+const APP_VER='12.3';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -2194,6 +2194,15 @@ function eqFixCa(E){const A=E.analytes.filter(a=>a.kind==='quant'&&(normQ(a.name
   E.results=E.results.filter(r=>!drop.has(r));
   E.programs.forEach(p=>{if(p.provider==='RIQAS'&&!chem.test(p.name))p.aids=(p.aids||[]).filter(id=>!ids.has(id)||E.results.some(r=>r.programId===p.id&&r.aid===id))});
   setTimeout(()=>toast(`Đã sửa ${nShift+nMove} kết quả "Calcium" trên chương trình RIQAS miễn dịch thành CA 125 (lỗi đọc tên cũ)${nDup?`, bỏ ${nDup} bản trùng`:''}`),600)}
+function eqFixInst(E){let nc=0,mg=0,nd=0;
+  E.programs.forEach(p=>{['machine','instrument','note','mach'].forEach(k=>{if(p[k]){const c=instClean(p[k]);if(c!==p[k]){p[k]=c;nc++}}})});
+  if(nc&&E.macAlias)Object.keys(E.macAlias).forEach(k=>{const c=instClean(E.macAlias[k]);if(c!==E.macAlias[k])E.macAlias[k]=c});
+  if(!nc)return;const seen=new Map();
+  E.programs.slice().forEach(p=>{const k=normQ((p.provider||'')+'|'+p.name)+'|'+(p.reg||'')+'|'+mKey(p),q=seen.get(k);if(!q){seen.set(k,p);return}
+    const have=new Set(E.results.filter(r=>r.programId===q.id).map(r=>r.aid+'|'+r.cycle+'|'+(r.sample??'')));
+    E.results=E.results.filter(r=>{if(r.programId!==p.id)return true;const key=r.aid+'|'+r.cycle+'|'+(r.sample??'');if(have.has(key)){nd++;return false}have.add(key);r.programId=q.id;return true});
+    q.aids=[...new Set([...(q.aids||[]),...(p.aids||[])])];if(!q.labRef&&p.labRef)q.labRef=p.labRef;E.programs=E.programs.filter(x=>x!==p);mg++});
+  setTimeout(()=>{try{toast(`Đã sửa tên máy bị dính số thống kê ở ${nc} chỗ${mg?`, gộp ${mg} chương trình bị tách thành nhiều máy`:''}${nd?`, bỏ ${nd} kết quả trùng`:''}`)}catch(e){}},900)}
 function eqFixNrlCycle(E){let n=0;E.results.forEach(r=>{const p=E.programs.find(x=>x.id===r.programId);if(!p||p.provider!=='NRL'||isEvt(r.cycle))return;
   const fe=/(20\d{2})(\d{3})\D*$/.exec(String(r.source||'').replace(/\.[^.]+$/,''));if(fe){r.panel=r.panel||String(r.cycle);r.cycle=Number(fe[1]+fe[2]);n++}});
   if(n)setTimeout(()=>toast(`Đã sửa số đợt cho ${n} kết quả NRL (trước đây lấy nhầm mã panel)`),500)}
@@ -2202,7 +2211,7 @@ function eqCompact(E){const al={};E.analytes.forEach(a=>al[a.id]=new Set(a.alias
   E.results.forEach(r=>{for(const k in r){const v=r[k];if(v==null||v===''||v===false)delete r[k]}
     if(r.aid){delete r.testId;if(r.analyte&&al[r.aid]?.has(r.analyte))delete r.analyte}delete r.issue})}
 const EQ=()=>{S.eqa??={programs:[],results:[],analytes:[]};const E=S.eqa;E.programs??=[];E.results??=[];E.analytes??=[];
-  const k=E.results.length+'/'+E.programs.length;if(E._mig!==k||E._ver!==77){E._mig=k;const first=E._ver!==77;E._ver=77;eqFixNrlCycle(E);eqFixVq(E);eqMigrate(E);eqRepairShift(E);eqFixCa(E);eqMarkOOR(E);eqCompact(E);if(first)setTimeout(()=>{try{save()}catch(e){}},0)}return E};
+  const k=E.results.length+'/'+E.programs.length;if(E._mig!==k||E._ver!==78){E._mig=k;const first=E._ver!==78;E._ver=78;eqFixNrlCycle(E);eqFixVq(E);eqFixInst(E);eqMigrate(E);eqRepairShift(E);eqFixCa(E);eqMarkOOR(E);eqCompact(E);if(first)setTimeout(()=>{try{save()}catch(e){}},0)}return E};
 const EQFREQ={m1:{n:'1 lần / tháng',d:31},m2:{n:'2 lần / tháng',d:16},b2:{n:'1 lần / 2 tháng',d:61},w2:{n:'2 tuần / lần',d:15},q1:{n:'1 lần / quý',d:92},y3:{n:'3 lần / năm',d:122},y2:{n:'2 lần / năm',d:183},x:{n:'Không định kỳ',d:0}};
 const EQMAT=['Huyết thanh / huyết tương','Nước tiểu','Máu toàn phần','Dịch não tủy','Huyết tương (sinh học phân tử)','Bệnh phẩm hô hấp','Khác'];
 const EQPROV=['RIQAS','VEQAS','NRL','CAP','Bio-Rad EQAS','Khác'];
@@ -2916,35 +2925,49 @@ function eqMailBuild(s,k,o={}){const R=schRound(s,k);if(!R)return null;const {in
   const subj=`${yy} - KQ Ngoại kiểm ${prov} ${nm} - ${rn}`;
   const mn=p=>mLabel(p)+(p.instrument&&!macNorm(mLabel(p)).includes(macNorm(p.instrument))&&macNorm(p.instrument)!==macNorm(mLabel(p))?` (${p.instrument})`:'');
   const st=r=>r.excluded?'none':O(r).status||'none';
+  /* v12.2: chữ đen, chỉ nhãn Không đạt / Cảnh báo có màu; bảng gọn; lịch 5 đợt kế tiếp dạng ô */
+  const RED='#b4232c',ORG='#a14b00',MUT='#5a6b85',INK='#1b2433',LN='#d5dde8';
+  const tag=c=>c==='fail'?`<b style="color:${RED}">Không đạt</b>`:c==='warn'?`<b style="color:${ORG}">Cảnh báo</b>`:c==='ok'?'Đạt':'Không đánh giá';
   const mac=Pc.map(p=>{const L=inR.filter(r=>r.programId===p.id),ev=L.filter(r=>st(r)!=='none');return {p,n:L.length,ne:ev.length,nf:ev.filter(r=>st(r)==='fail').length,nw:ev.filter(r=>st(r)==='warn').length}});
   const okM=mac.filter(m=>!m.nf&&!m.nw&&m.ne),wM=mac.filter(m=>!m.nf&&m.nw),fM=mac.filter(m=>m.nf),xM=mac.filter(m=>!m.ne);
-  const line=(ms,txt)=>({t:`${ms.map(m=>mn(m.p)).join(' & ')}: ${txt}`});
-  const L1=[];if(okM.length)L1.push({...line(okM,'Kết quả ĐẠT'),c:'ok',x:okM.length>1?` (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`:` (${okM[0].ne}/${okM[0].n} chất)`});
-  wM.forEach(m=>L1.push({...line([m],`Kết quả ĐẠT, có ${m.nw} cảnh báo`),c:'warn',x:` (${m.ne}/${m.n} chất)`}));
-  fM.forEach(m=>L1.push({...line([m],`KHÔNG ĐẠT ${m.nf}/${m.ne} chất`),c:'fail',x:m.nw?`, ${m.nw} cảnh báo`:''}));
-  xM.forEach(m=>L1.push({...line([m],'không đánh giá (nhóm không đồng thuận / nhà cung cấp không chấm)'),c:'',x:''}));
+  const L1=[];
+  if(okM.length)L1.push({h:`${esc(okM.map(m=>mn(m.p)).join(' & '))}: <b>Đạt</b> (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`,t:`${okM.map(m=>mn(m.p)).join(' & ')}: Đạt (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`});
+  wM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b>Đạt</b> (${m.ne}/${m.n} chất), ${m.nw} ${tag('warn').replace('Cảnh báo','cảnh báo')}`,t:`${mn(m.p)}: Đạt (${m.ne}/${m.n} chất), ${m.nw} cảnh báo`}));
+  fM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b style="color:${RED}">Không đạt ${m.nf}/${m.ne} chất</b>${m.nw?`, ${m.nw} cảnh báo`:''}`,t:`${mn(m.p)}: KHÔNG ĐẠT ${m.nf}/${m.ne} chất${m.nw?`, ${m.nw} cảnh báo`:''}`}));
+  xM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: không đánh giá`,t:`${mn(m.p)}: không đánh giá`}));
   const note=inR.filter(r=>['fail','warn'].includes(st(r))||(o.att&&st(r)==='ok'&&O(r).att)).sort((a,b)=>({fail:0,warn:1,ok:2}[st(a)]-{fail:0,warn:1,ok:2}[st(b)]));
-  const N=note.map(r=>{const a=EA(r.aid),p=EP(r.programId),q=a.kind==='quant',x=O(r),sn=scN(p);
-    const val=q?`${sn} = ${fmt(x.sdi,2)}${x.dev!=null?` · %DEV = ${fmt(x.dev,2)}%`:''}${r.tdpa?` (TDPA ±${fmt(r.tdpa,1)}%)`:''}`:`KQ nộp ${r.value??'–'} · chấp nhận ${r.target??r.accept??'–'}`;
-    return {c:st(r),t:`${a.name}${Pc.length>1?` (${mLabel(p)})`:''}${MS&&r.sample!=null?` · mẫu ${r.sample}`:''}: ${val} · ${EQSTL[st(r)]||''}${x.flags?.length?' — '+x.flags.join('; '):''}`,act:r.action?`Khắc phục: ${r.action}`:r.review?.note?`Đã xem xét: ${r.review.note}`:''}});
-  const due=o.cal?progNextDue(R.P0[0]).slice(0,6):[];
-  /* bảng kết quả: xét nghiệm × máy (× mẫu) */
+  const N=note.map(r=>{const a=EA(r.aid),p=EP(r.programId),q=a.kind==='quant',x=O(r),sn=scN(p),c=st(r);
+    const who=`${a.name}${Pc.length>1?` (${mLabel(p)})`:''}${MS&&r.sample!=null?` · mẫu ${r.sample}`:''}`;
+    const val=q?`${sn} ${fmt(x.sdi,2)}${x.dev!=null?` · %DEV ${fmt(x.dev,2)}%`:''}${r.tdpa?` (TDPA ±${fmt(r.tdpa,1)}%)`:''}`:`KQ nộp ${r.value??'–'}, chấp nhận ${r.target??r.accept??'–'}`;
+    const why=(x.flags||[]).map(f=>String(f).replace(/^Ngoài (cả )?\d?\/?\d? ?tiêu chí RIQAS[^:]*:\s*/i,'')).join('; ');
+    const act=r.action?`Khắc phục: ${r.action}`:r.review?.note?`Đã xem xét: ${r.review.note}`:'';
+    return {h:`<b>${esc(who)}</b>: ${esc(val)} · ${tag(c==='ok'?'att':c).replace('Không đánh giá','Cần lưu ý')}${why?`<br><span style="color:${MUT}">${esc(why)}</span>`:''}${act?`<br><i>${esc(act)}</i>`:''}`,
+      t:`• ${who}: ${val} · ${c==='fail'?'Không đạt':c==='warn'?'Cảnh báo':'Cần lưu ý'}${why?'\n  '+why:''}${act?'\n  '+act:''}`}});
+  const due=o.cal?progNextDue(R.P0[0]).slice(0,5):[];
+  const TD=`border:1px solid ${LN};padding:3px 8px;font-size:12px;line-height:1.35`,TH=`${TD};background:#f5f7fa;font-weight:600;text-align:left;white-space:nowrap`;
   const COLS=MS?Pc.flatMap(p=>sel.samples.map(x=>({p,x}))):Pc.map(p=>({p,x:null}));
   const AS=[...new Set(inR.map(r=>r.aid))].map(EA).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const CL={ok:['#e7f5ee','#11643f'],warn:['#fff1e0','#a14b00'],fail:['#fde8e8','#b4232c'],none:['#f1f3f6','#5a6b85']};
-  const cell=(a,r)=>{if(!r)return '<td style="border:1px solid #d5dde8;padding:3px 8px;text-align:center;color:#9aa6b8">·</td>';const s2=st(r),[bg,fg]=CL[s2]||CL.none,x=O(r);
-    const v=a.kind==='quant'?(r.value==null&&r.valueText?r.valueText:fmt(x.sdi,2)):String(r.value??'–');return `<td style="border:1px solid #d5dde8;padding:3px 8px;text-align:center;background:${bg};color:${fg};font-weight:600">${esc(v)}</td>`};
-  const tbl=o.tbl?`<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;margin:6px 0"><tr><th style="border:1px solid #d5dde8;padding:3px 8px;background:#f2f5fa;text-align:left">Xét nghiệm</th>${COLS.map(({p,x})=>`<th style="border:1px solid #d5dde8;padding:3px 8px;background:#f2f5fa">${esc(mLabel(p))}${x!=null?`<br><small>mẫu ${esc(x)}</small>`:''}</th>`).join('')}</tr>${AS.map(a=>`<tr><td style="border:1px solid #d5dde8;padding:3px 8px">${esc(a.name)}${a.kind==='quant'&&unitsOf(a)[0]?` <small style="color:#5a6b85">${esc(unitsOf(a)[0])}</small>`:''}</td>${COLS.map(({p,x})=>cell(a,inR.find(r=>r.aid===a.id&&r.programId===p.id&&(x==null||String(r.sample)===String(x))))).join('')}</tr>`).join('')}</table><div style="font-size:12px;color:#5a6b85">Định lượng: ô ghi ${scN(R.P0[0])}; định tính: ô ghi kết quả nộp. Xanh đạt · cam cảnh báo · đỏ không đạt · xám không đánh giá.</div>`:'';
+  const cell=(a,r)=>{if(!r)return `<td style="${TD};text-align:center;color:#9aa6b8">·</td>`;const c=st(r),x=O(r);
+    const v=a.kind==='quant'?(r.value==null&&r.valueText?r.valueText:fmt(x.sdi,2)):String(r.value??'–');
+    const sty=c==='fail'?`background:#fdecec;color:${RED};font-weight:700`:c==='warn'?`background:#fff4e5;color:${ORG};font-weight:700`:c==='none'?`color:${MUT}`:`color:${INK}`;
+    return `<td style="${TD};text-align:center;white-space:nowrap;${sty}">${esc(v)}</td>`};
+  const tbl=o.tbl&&AS.length?`<table style="border-collapse:collapse;width:auto;font-family:Arial,sans-serif;margin:6px 0 2px"><tr><th style="${TH}">Xét nghiệm</th>${COLS.map(({p,x})=>`<th style="${TH};text-align:center">${esc(mShort(mLabel(p)))}${x!=null?`<br><span style="font-weight:400">mẫu ${esc(x)}</span>`:''}</th>`).join('')}</tr>${AS.map(a=>`<tr><td style="${TD};white-space:nowrap">${esc(a.name)}${a.kind==='quant'&&unitsOf(a)[0]?` <span style="color:${MUT}">${esc(unitsOf(a)[0])}</span>`:''}</td>${COLS.map(({p,x})=>cell(a,inR.find(r=>r.aid===a.id&&r.programId===p.id&&(x==null||String(r.sample)===String(x))))).join('')}</tr>`).join('')}</table><div style="font-size:11px;color:${MUT}">Ô ghi ${scN(R.P0[0])} (định lượng) hoặc kết quả nộp (định tính); nền cam: cảnh báo, nền đỏ: không đạt.</div>`:'';
+  const dLbl=e=>`${e.code} · đợt ${e.round}`,dd=x=>`${WDS[new Date(x).getDay()]} ${fmtD(x)}`;
+  const hasH=due.some(e=>vnHolIn(e.d,e.e));
+  const calT=due.length?`<p style="margin:12px 0 4px"><b>Các đợt tiếp theo</b></p><table style="border-collapse:collapse;width:auto;font-family:Arial,sans-serif"><tr><th style="${TH}">Đợt</th>${due.map(e=>`<th style="${TH};text-align:center">${esc(dLbl(e))}</th>`).join('')}</tr>
+    <tr><td style="${TH};background:#fff;font-weight:400">Thực hiện</td>${due.map(e=>`<td style="${TD};text-align:center;white-space:nowrap">${e.e>e.d?esc(`${fmtD(e.d)} – ${fmtD(e.e)}`):'–'}</td>`).join('')}</tr>
+    <tr><td style="${TH};background:#fff;font-weight:400">Hạn gửi KQ</td>${due.map(e=>`<td style="${TD};text-align:center;white-space:nowrap"><b>${esc(dd(e.e))}</b><br><span style="color:${MUT}">${new Date(e.e).getFullYear()}</span></td>`).join('')}</tr>
+    ${hasH?`<tr><td style="${TH};background:#fff;font-weight:400">Ngày lễ</td>${due.map(e=>`<td style="${TD};text-align:center;color:${RED}">${esc(vnHolIn(e.d,e.e).replace(/ \(\d+\/\d+\)/g,''))}</td>`).join('')}</tr>`:''}</table>`:'';
   const head=`KQ ${prov} ${rn} – ${yr}, chương trình ${nm}${sel.date?` (ngày mẫu ${fmtDMY(sel.date)})`:''}`;
-  const html=`<div style="font-family:Arial,sans-serif;font-size:14px;color:#1b2433">${o.greet?`<p>${esc(o.greet)}</p>`:''}<p>${esc(head)}</p><ul style="margin:4px 0 8px">${L1.map(l=>`<li>${esc(l.t.split(': ')[0])}: <b style="color:${(CL[l.c]||CL.none)[1]}">${esc(l.t.split(': ').slice(1).join(': '))}</b>${esc(l.x)}</li>`).join('')}</ul>
-    <p style="margin:8px 0 2px"><b>Lưu ý thêm:</b>${N.length?'':' không có chất không đạt hay cảnh báo.'}</p>${N.length?`<ul style="margin:2px 0 8px">${N.map(n=>`<li><span style="color:${(CL[n.c]||CL.none)[1]};font-weight:600">${esc(n.t)}</span>${n.act?`<br><i>${esc(n.act)}</i>`:''}</li>`).join('')}</ul>`:''}
-    ${tbl}${due.length?`<p style="margin:10px 0 2px"><b>Các đợt tiếp theo:</b></p><ul style="margin:2px 0">${due.map(e=>`<li>${WDS[new Date(e.e).getDay()]} ${fmtDMY(e.e)} – ${esc(e.code)} đợt ${esc(String(e.round))}${e.e>e.d?` (thực hiện ${calRange(e)})`:''}${vnHolIn(e.d,e.e)?` · có ngày lễ: ${esc(vnHolIn(e.d,e.e))}`:''}</li>`).join('')}</ul>`:''}</div>`;
-  const text=[o.greet||'',head,...L1.map(l=>'- '+l.t+l.x),'','Lưu ý thêm:'+(N.length?'':' không có chất không đạt hay cảnh báo.'),...N.map(n=>'• '+n.t+(n.act?'\n  '+n.act:'')),...(due.length?['','Các đợt tiếp theo:',...due.map(e=>`- ${fmtDMY(e.e)} – ${e.code} đợt ${e.round}`)]:[])].filter((x,i)=>x!==''||i>1).join('\n');
+  const html=`<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:${INK}">${o.greet?`<p style="margin:0 0 8px">${esc(o.greet)}</p>`:''}<p style="margin:0 0 4px">${esc(head)}</p><ul style="margin:0 0 8px;padding-left:22px">${L1.map(l=>`<li>${l.h}</li>`).join('')}</ul>
+    <p style="margin:8px 0 2px"><b>Lưu ý thêm:</b>${N.length?'':' không có chất không đạt hay cảnh báo.'}</p>${N.length?`<ul style="margin:0 0 8px;padding-left:22px">${N.map(n=>`<li style="margin-bottom:4px">${n.h}</li>`).join('')}</ul>`:''}
+    ${tbl}${calT}</div>`;
+  const text=[o.greet||'',head,...L1.map(l=>'- '+l.t),'','Lưu ý thêm:'+(N.length?'':' không có chất không đạt hay cảnh báo.'),...N.map(n=>n.t),...(due.length?['','Các đợt tiếp theo:',...due.map(e=>`- ${dLbl(e)}: ${e.e>e.d?`thực hiện ${fmtD(e.d)} – ${fmtD(e.e)}, `:''}hạn gửi ${dd(e.e)}/${new Date(e.e).getFullYear()}${vnHolIn(e.d,e.e)?` (có ngày lễ)`:''}`)]:[])].filter((x,i)=>x!==''||i>1).join('\n');
   return {subj,html,text}}
 function eqMailDlg(skey){const s=findScheme(skey);if(!s)return;const k=UI.eqCmp;const st=UI.mailOpt??={tbl:true,cal:true,att:false,greet:''};
   modal('Tóm tắt đợt để gửi mail',`<label class="fld"><span>Tiêu đề</span><input id="mlS"></label>
   <label class="fld" style="margin-top:8px"><span>Lời chào (tuỳ chọn)</span><input id="mlG" placeholder="vd: Gửi chú Lộc, chị Tâm" value="${esc(st.greet)}"></label>
-  <div class="mlopt"><label class="chk"><input type="checkbox" id="mlT" ${st.tbl?'checked':''}> Kèm bảng kết quả của đợt</label><label class="chk"><input type="checkbox" id="mlC" ${st.cal?'checked':''}> Kèm các đợt tiếp theo (từ Lịch ngoại kiểm)</label><label class="chk"><input type="checkbox" id="mlA" ${st.att?'checked':''}> Liệt kê cả chất "cần lưu ý" (đạt nhưng |SDI| &gt; 1)</label></div>
+  <div class="mlopt"><label class="chk"><input type="checkbox" id="mlT" ${st.tbl?'checked':''}> Kèm bảng kết quả của đợt</label><label class="chk"><input type="checkbox" id="mlC" ${st.cal?'checked':''}> Kèm lịch 5 đợt tiếp theo (từ Lịch ngoại kiểm)</label><label class="chk"><input type="checkbox" id="mlA" ${st.att?'checked':''}> Liệt kê cả chất "cần lưu ý" (đạt nhưng |SDI| &gt; 1)</label></div>
   <div class="row" style="margin:0 0 10px;gap:8px;flex-wrap:wrap"><button class="pri" id="mlCp">${I('check')} Sao chép nội dung</button><button id="mlCs">Sao chép tiêu đề</button><button id="mlMt">${I('mail')} Mở ứng dụng mail</button></div>
   <div class="mlpv" id="mlP" contenteditable="true" spellcheck="false" aria-label="Nội dung mail, sửa được trước khi sao chép"></div>
   <p class="muted" style="font-size:12.5px;margin:6px 0 0">Có thể sửa trực tiếp trong khung trên. Bấm <b>Sao chép nội dung</b> rồi dán vào Gmail / Outlook (giữ chữ đậm, màu và bảng).</p>
@@ -3751,7 +3774,7 @@ function parseRiqasSero(text){
   if(hd){rep.scheme=hd[1].trim();rep.labRef=hd[2]+(hd[3]?'/'+hd[3]:'.'+hd[4]);rep.reg=hd[3]||'';rep.cycle=+hd[5];rep.sample=+hd[6];rep.date=dmyTs(hd[7])}
   const rg=/Reg\s*\(([A-Z])\)\s*-\s*([^\n]+)/.exec(T0);if(rg){rep.reg=rep.reg||rg[1];rep.instrument=rg[2].trim()}
   const is=/Issue Date:\s*(\d{1,2}\/\d{1,2}\/\d{4})/.exec(T0);if(is)rep.issue=dmyTs(is[1]);{const m=/SAMPLE\s+\d+\s+(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(T0);if(m)rep.date=dmyTs(m[1])}if(isNaN(rep.date))rep.date=rep.issue;
-  if(!rep.instrument){const m=/\n((?:Roche|Abbott|Siemens|Beckman|Fuji|Sysmex|Mindray|Ortho|Snibe|SNIBE|Tosoh|BioMerieux|DiaSorin|Bio-Rad)[^\n]*?)\n/.exec(T0);if(m)rep.instrument=m[1].trim()}
+  if(!rep.instrument){const m=/\n((?:Roche|Abbott|Siemens|Beckman|Fuji|Sysmex|Mindray|Ortho|Snibe|SNIBE|Tosoh|BioMerieux|DiaSorin|Bio-Rad)[^\n]*?)\n/.exec(T0);if(m)rep.instrument=instClean(m[1])}
   const L=T0.split('\n'),hdr=/^(.+?), (COI|C\.O\.I\.?|S\/CO|Index|IU\/L|IU\/ml|mIU\/ml|U\/ml|AU\/ml|RLU|Ratio|S\/N)$/i;
   let cur=null;const done=[];
   L.forEach(l=>{l=l.trim();const m=hdr.exec(l);if(m){cur={analyte:m[1].trim(),idxUnit:normUnit(m[2])};done.push(cur);return}if(!cur)return;
@@ -3876,6 +3899,9 @@ function parseTbXpert(text){
   rep.progName='Lao quốc gia — Xpert MTB/RIF';rep.code='XPERT';rep.machine='GeneXpert';rep.matrix='Khác';rep.freq='y2';rep.crit={warn:0,fail:0,bias:null,trend:false,att:0};
   return rep;
 }
+/* v12.3: tên máy lấy nhầm cả dòng thống kê (vd "DiaSorin Liaison XL 15 15.247 12.9 0.63 2.07a 1"): bỏ dãy số ở đuôi.
+   Chỉ bỏ khi đuôi có ≥ 2 số và có số thập phân, nên "AU 5800", "Cobas 6000", "Alinity 6i" giữ nguyên. */
+function instClean(s){s=String(s||'').replace(/\s+/g,' ').trim();const m=/^(.*?[A-Za-zÀ-ỹ)\]])((?:\s+[<>]?-?\d+(?:[.,]\d+)?[a-z]?){2,})\s*$/.exec(s);return m&&/\d[.,]\d/.test(m[2])?m[1].trim():s}
 function parseEqaPdf(text,file){
   let rep;
   if(/NGOẠI KIỂM ĐƠN VỊ|BỆNH VIỆN PHỔI|RMP XPERT/i.test(text)&&/Mã mẫu/i.test(text))rep=parseTbXpert(text);
@@ -3889,6 +3915,7 @@ function parseEqaPdf(text,file){
   rep.file=file;
   if(rep.provider==='NRL'){const fe=/(20\d{2})(\d{3})(?:\D*\.pdf)?$/i.exec(String(file).replace(/\.[^.]+$/,''));if(fe)rep.cycle=Number(fe[1]+fe[2]);else if(!isNaN(rep.date)){const d=new Date(rep.date);rep.cycle=Number(d.getFullYear()+String(d.getMonth()+1).padStart(3,'0'));rep.cycleGuess=true}}
   if(/^veqas/i.test(rep.provider||'')&&rep.rows?.length&&rep.cycle!=null){const v=vqParse(rep.code||rep.scheme);if(v){rep.code=v.code;rep.progName=vqProgName(v);rep.vqCk=v.ck;rep.dot=rep.cycle;if(rep.multiSample)rep.cycle=v.ck*100+rep.cycle;else{rep.sample=rep.cycle;rep.cycle=v.ck}}}
+  if(rep.instrument)rep.instrument=instClean(rep.instrument);if(rep.machine)rep.machine=instClean(rep.machine);
   if(rep.rows?.length&&!machineOf(rep.machine||'')){const fm=(/\b(M\d{3})\b/.exec(String(file).replace(/[_-]/g,' '))||[])[1];if(fm)rep.machine=fm}
   return rep;
 }
