@@ -662,6 +662,11 @@ body.m-lich header .brand{margin-right:auto}body.m-lich .app{grid-template-colum
 @media(max-width:700px){.tdb{padding:4px 4px 12px}.tdc{max-width:none}.tdx>summary{flex-wrap:wrap}}
 .ghst{font-size:13px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;display:grid;gap:4px}.ghst code{font-size:12px;background:var(--card);padding:0 4px;border-radius:4px}.ghst .bad{color:var(--fail);font-weight:600}.ghst .good{color:var(--ok);font-weight:600;display:flex;gap:5px;align-items:center}
 header [data-act=data].syncbad{position:relative}header [data-act=data].syncbad::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--fail);box-shadow:0 0 0 2px var(--card)}
+.cday.hol{background:#fdeeee;display:flex;justify-content:space-between;align-items:flex-start;gap:3px}.cday.hol .dn{color:#b4232c;font-weight:700}.cday.today.hol .dn{color:#fff}
+.cday .hl{font-size:10.5px;line-height:13px;color:#b4232c;font-weight:650;text-align:left;padding:4px 0 0 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0}
+.cmd.hol{background:#fdeeee}.cmd.hol .dn{color:#b4232c;font-weight:700}.cmc.hol{background:#fdeeee;border:1px solid #e9a3a7}
+.hlg{display:inline-block;padding:2px 9px;border-radius:6px;background:#fdeeee;color:#b4232c;font-weight:650;border:1px solid #f1c4c7}
+.mlopt{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}.mlpv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;max-height:52vh;overflow:auto;outline:none}.mlpv:focus{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -689,7 +694,7 @@ header [data-act=data].syncbad{position:relative}header [data-act=data].syncbad:
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 /* ---------- biểu tượng SVG (thay emoji) ---------- */
-const ICP={lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',bulb:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/>',flag:'<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>',sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',list:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',check:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',flask:'<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 1.7 3h12.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M19 12l-7 7-7-7"/>',back:'<path d="m15 18-6-6 6-6"/>',upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>',chev:'<path d="m9 18 6-6-6-6"/>',globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>'};
+const ICP={mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',bulb:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/>',flag:'<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>',sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',list:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',check:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',flask:'<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 1.7 3h12.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',down:'<path d="M12 5v14M19 12l-7 7-7-7"/>',back:'<path d="m15 18-6-6 6-6"/>',upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>',chev:'<path d="m9 18 6-6-6-6"/>',globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>'};
 const I=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICP[n]||''}</svg>`;
 const paintIcons=(r=document)=>r.querySelectorAll('[data-i]').forEach(el=>{if(!el.dataset.ip){el.insertAdjacentHTML('afterbegin',I(el.dataset.i));el.dataset.ip=1}});
 const STL={ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm',none:'Chưa có KQ'};
@@ -716,7 +721,7 @@ const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='11.9';
+const APP_VER='12.1';
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -764,7 +769,7 @@ const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]va
 const VIEW=MODE==='view',DEMO=MODE==='demo',STAFF=MODE==='staff',LICH=MODE==='lich';
 const LS=DEMO?'iqc.demo.v1':LICH?'iqc.lich.v1':'iqc.v1',GH='iqc.gh';
 const HOME=DEMO||LICH?'demo.html':'index.html';
-const VIEW_OK=new Set(['home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','tdF','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
+const VIEW_OK=new Set(['home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','tdF','eqMail','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
 /* nhân viên nội kiểm: mọi thao tác xem + thao tác nội kiểm */
 const IQC_W=new Set(['quick','newDevice','editDevice','newTest','editTest','delTest','editParams','newEvent','editEvt','delEvt','editRes','delRes','action']);
 const canAct=a=>LICH?(a.startsWith('cal')||['menu','appReload','goHome','eqCal','dayNext','dayPrev','dayToday'].includes(a)):VIEW?VIEW_OK.has(a):STAFF?(VIEW_OK.has(a)||IQC_W.has(a)):true;
@@ -2030,6 +2035,7 @@ document.addEventListener('click',async e=>{
       save();render();toast(`Đã xóa ${an.name} khỏi ${mLabel(p)}`)}}}
   else if(a==='eqaBatch')eqaBatch(id,b.dataset.k);
   else if(a==='eqCmp'){UI.eqCmp=id;UI.eqFlt='';render()}
+  else if(a==='eqMail')eqMailDlg(id);
   else if(a==='eqFlt'){UI.eqFlt=UI.eqFlt===id?'':id;renderMain()}
   else if(a==='eqaXls')eqaXlsImport();
   else if(a==='eqaDel'){const r=EQ().results.find(x=>x.id===id);if(r&&await ask(`Xóa kết quả ngoại kiểm ${sampleLbl(r)}?`,{ok:'Xóa',danger:true})){EQ().results=EQ().results.filter(x=>x.id!==id);save();render();toast('Đã xóa')}}
@@ -2874,7 +2880,7 @@ function renderEqaScheme(s){
   const Pm=P0.filter(p=>shared.some(a=>by[a.id].some(r=>r.programId===p.id)));
   const FL=['fail','warn','att','ex'].includes(UI.eqFlt)?UI.eqFlt:'',MT=r=>FL==='fail'?!r.excluded&&O(r).status==='fail':FL==='warn'?!r.excluded&&O(r).status==='warn':FL==='att'?!r.excluded&&O(r).att&&O(r).status==='ok':FL==='ex'?!!r.excluded:true;
   const nf=inR.filter(r=>!r.excluded&&O(r).status==='fail').length,nw=inR.filter(r=>!r.excluded&&O(r).status==='warn').length,na=inR.filter(r=>!r.excluded&&O(r).att&&O(r).status==='ok').length,nx=inR.filter(r=>r.excluded).length;
-  h+=`<div class="card"><div class="head schead"><h2>${esc(MS?`${dotLbl(sel.cycle,P0[0])} · ${sel.samples.length} mẫu`:/^Đợt /.test(sampleLbl(sel))?sampleLbl(sel):'Đợt '+sampleLbl(sel))} <small class="muted">${fmtDMY(sel.date)}</small></h2><span class="spacer"></span><div class="cmpk">${keys.slice(0,10).map(k=>`<button class="sm ${k.k===sel.k?'pri':''}" data-act="eqCmp" data-id="${esc(k.k)}">${esc(MS?dotLbl(k.cycle,P0[0]):sampleLbl(k))}</button>`).join('')}</div></div>
+  h+=`<div class="card"><div class="head schead"><h2>${esc(MS?`${dotLbl(sel.cycle,P0[0])} · ${sel.samples.length} mẫu`:/^Đợt /.test(sampleLbl(sel))?sampleLbl(sel):'Đợt '+sampleLbl(sel))} <small class="muted">${fmtDMY(sel.date)}</small></h2><button class="sm" data-act="eqMail" data-id="${esc(s.key)}" title="Soạn sẵn nội dung báo cáo đợt này để gửi mail">${I('mail')} Tóm tắt gửi mail</button><span class="spacer"></span><div class="cmpk">${keys.slice(0,10).map(k=>`<button class="sm ${k.k===sel.k?'pri':''}" data-act="eqCmp" data-id="${esc(k.k)}">${esc(MS?dotLbl(k.cycle,P0[0]):sampleLbl(k))}</button>`).join('')}</div></div>
   <div class="schsum"><span>${new Set(inR.map(r=>r.programId)).size} máy · ${AS.length} chất · ${inR.length} kết quả</span>${[['fail',nf,'không đạt','fail'],['warn',nw,'cảnh báo','warn'],['att',na,'cần lưu ý',''],['ex',nx,'không đánh giá','']].filter(x=>x[1]).map(([k,n,t,c])=>`<button class="badge fchip ${c}" data-act="eqFlt" data-id="${k}" aria-pressed="${FL===k}" title="${FL===k?'Bỏ lọc, hiện lại tất cả':'Chỉ hiện các xét nghiệm có kết quả '+t}">${n} ${t}${FL===k?' ✕':''}</button>`).join('')}<span class="spacer"></span><div class="sbseg small" role="group" aria-label="Giá trị hiển thị"><button data-act="eqVal" data-id="sdi" aria-pressed="${mode==='sdi'}">${sn}</button><button data-act="eqVal" data-id="dev" aria-pressed="${mode==='dev'}">%DEV</button><button data-act="eqVal" data-id="kq" aria-pressed="${mode==='kq'}">KQ nộp</button></div></div>`;
   /* Một bảng: xét nghiệm xếp dọc có STT, chạy trên nhiều máy xếp trước; cột máy co vừa bề ngang */
   const Pc=P0.filter(p=>inR.some(r=>r.programId===p.id)),nm=a=>new Set(by[a.id].map(r=>r.programId)).size;
@@ -2888,6 +2894,67 @@ function renderEqaScheme(s){
   h+=`<p class="muted" style="font-size:12px;margin:10px 0 0">Ô xanh đạt · cam cảnh báo · đỏ không đạt · viền cam cần lưu ý (|${sn}| &gt; 1) · xám không đánh giá. Rê chuột / chạm vào ô để xem KQ nộp, GTAĐ, ${sn}, %DEV${pCrit(P0[0]).mode==='riqas'?', TS':''}; bấm để sửa.${pCrit(P0[0]).mode==='riqas'?`<br><b>Đánh giá theo RIQAS (Algorithm A):</b> chấp nhận khi TS &gt; 50, |SDI| &lt; 2 và %DEV trong giới hạn TDPA. Ngoài 1–2 tiêu chí: <b style="color:var(--warn)">cảnh báo</b>; ngoài cả 3 tiêu chí (tam giác đỏ trên báo cáo RIQAS): <b style="color:var(--fail)">không đạt</b>. TS: &lt; 41 không chấp nhận · 41–50 cần cải thiện · 51–70 chấp nhận · 71–100 tốt · 101–120 xuất sắc.`:''}</p></div>`;
   $('#main').innerHTML=wrapSvg(h+'</div>');afterMain();
 }
+/* v12.1: tóm tắt một đợt ngoại kiểm để gửi mail (mọi chương trình: RIQAS, VEQAS, NRL, UK NEQAS; định lượng và định tính) */
+function schRound(s,k){
+  const rs=EQ().results.filter(r=>s.progs.some(p=>p.id===r.programId)),MS=s.progs.some(isMulti);
+  const keys=MS?[...rs.reduce((m,r)=>{const kk=String(r.cycle);const o=m.get(kk)||{k:kk,cycle:r.cycle,date:r.date,samples:[]};if(!o.samples.includes(String(r.sample)))o.samples.push(String(r.sample));o.date=Math.max(o.date,r.date);return m.set(kk,o)},new Map()).values()].sort((a,b)=>b.date-a.date||b.cycle-a.cycle)
+    :[...rs.reduce((m,r)=>{const kk=r.cycle+'|'+smpK(r.sample),o=m.get(kk);if(!o)m.set(kk,{k:kk,cycle:r.cycle,sample:r.sample,date:r.date});else o.date=Math.max(o.date,r.date);return m},new Map()).values()].sort((a,b)=>b.date-a.date);
+  const sel=keys.find(x=>x.k===k)||keys[0];if(!sel)return null;
+  const inR=rs.filter(r=>String(r.cycle)===String(sel.cycle)&&(MS||smpK(r.sample)===smpK(sel.sample))),outs={};[...new Set(inR.map(r=>r.aid))].forEach(id=>outs[id]=eqaEval(id));
+  const P0=s.progs.slice().sort((a,b)=>mLabel(a).localeCompare(mLabel(b),undefined,{numeric:true}));
+  return {MS,sel,inR,O:r=>outs[r.aid]?.[r.id]||{},P0,Pc:P0.filter(p=>inR.some(r=>r.programId===p.id))}}
+function roundName(s,R){const p=R.P0[0],v=vqInfo(s),c=R.sel.cycle;
+  if(R.MS)return p.vq&&c>=100?`đợt ${c%100} (${((p.codes||[]).find(x=>vqParse(x)?.ck===Math.floor(c/100)))||v?.code||''})`:isEvt(c)?`đợt ${cycFmt(c)}`:`đợt ${c}`;
+  if(p.vq)return `đợt ${R.sel.sample} (${((p.codes||[]).find(x=>vqParse(x)?.ck===+c))||v?.code||''})`;
+  if(/riqas/i.test(s.provider||''))return `mẫu ${String(R.sel.sample).padStart(2,'0')} cycle ${c}`;
+  return sampleLbl(R.sel)}
+function progNextDue(p){const t=today0(),nm=normQ(String(p.name).replace(/^riqas\s*/i,''));
+  return calEvents().filter(e=>e.kind==='due'&&e.e>=t&&((p.vq&&vqKey(e.code)&&vqKey(e.code)===vqKey(p.code))||calNorm(e.code)===calNorm(p.code||schemeCode(p))||(CALKW[e.code]&&normQ(p.provider)===normQ(CALKW[e.code].prov)&&CALKW[e.code].re.test(nm)))).sort((a,b)=>a.e-b.e)}
+function eqMailBuild(s,k,o={}){const R=schRound(s,k);if(!R)return null;const {inR,O,Pc,MS,sel}=R,t=today0(),D0=new Date(t);
+  const yy=String(D0.getFullYear()).slice(2)+String(D0.getMonth()+1).padStart(2,'0')+String(D0.getDate()).padStart(2,'0');
+  const nm=vqInfo(s)?String(s.name).replace(/^VEQAS\s*/i,''):sNm(s),rn=roundName(s,R),yr=new Date(sel.date).getFullYear(),prov=s.provider||'';
+  const subj=`${yy} - KQ Ngoại kiểm ${prov} ${nm} - ${rn}`;
+  const mn=p=>mLabel(p)+(p.instrument&&!macNorm(mLabel(p)).includes(macNorm(p.instrument))&&macNorm(p.instrument)!==macNorm(mLabel(p))?` (${p.instrument})`:'');
+  const st=r=>r.excluded?'none':O(r).status||'none';
+  const mac=Pc.map(p=>{const L=inR.filter(r=>r.programId===p.id),ev=L.filter(r=>st(r)!=='none');return {p,n:L.length,ne:ev.length,nf:ev.filter(r=>st(r)==='fail').length,nw:ev.filter(r=>st(r)==='warn').length}});
+  const okM=mac.filter(m=>!m.nf&&!m.nw&&m.ne),wM=mac.filter(m=>!m.nf&&m.nw),fM=mac.filter(m=>m.nf),xM=mac.filter(m=>!m.ne);
+  const line=(ms,txt)=>({t:`${ms.map(m=>mn(m.p)).join(' & ')}: ${txt}`});
+  const L1=[];if(okM.length)L1.push({...line(okM,'Kết quả ĐẠT'),c:'ok',x:okM.length>1?` (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`:` (${okM[0].ne}/${okM[0].n} chất)`});
+  wM.forEach(m=>L1.push({...line([m],`Kết quả ĐẠT, có ${m.nw} cảnh báo`),c:'warn',x:` (${m.ne}/${m.n} chất)`}));
+  fM.forEach(m=>L1.push({...line([m],`KHÔNG ĐẠT ${m.nf}/${m.ne} chất`),c:'fail',x:m.nw?`, ${m.nw} cảnh báo`:''}));
+  xM.forEach(m=>L1.push({...line([m],'không đánh giá (nhóm không đồng thuận / nhà cung cấp không chấm)'),c:'',x:''}));
+  const note=inR.filter(r=>['fail','warn'].includes(st(r))||(o.att&&st(r)==='ok'&&O(r).att)).sort((a,b)=>({fail:0,warn:1,ok:2}[st(a)]-{fail:0,warn:1,ok:2}[st(b)]));
+  const N=note.map(r=>{const a=EA(r.aid),p=EP(r.programId),q=a.kind==='quant',x=O(r),sn=scN(p);
+    const val=q?`${sn} = ${fmt(x.sdi,2)}${x.dev!=null?` · %DEV = ${fmt(x.dev,2)}%`:''}${r.tdpa?` (TDPA ±${fmt(r.tdpa,1)}%)`:''}`:`KQ nộp ${r.value??'–'} · chấp nhận ${r.target??r.accept??'–'}`;
+    return {c:st(r),t:`${a.name}${Pc.length>1?` (${mLabel(p)})`:''}${MS&&r.sample!=null?` · mẫu ${r.sample}`:''}: ${val} · ${EQSTL[st(r)]||''}${x.flags?.length?' — '+x.flags.join('; '):''}`,act:r.action?`Khắc phục: ${r.action}`:r.review?.note?`Đã xem xét: ${r.review.note}`:''}});
+  const due=o.cal?progNextDue(R.P0[0]).slice(0,6):[];
+  /* bảng kết quả: xét nghiệm × máy (× mẫu) */
+  const COLS=MS?Pc.flatMap(p=>sel.samples.map(x=>({p,x}))):Pc.map(p=>({p,x:null}));
+  const AS=[...new Set(inR.map(r=>r.aid))].map(EA).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+  const CL={ok:['#e7f5ee','#11643f'],warn:['#fff1e0','#a14b00'],fail:['#fde8e8','#b4232c'],none:['#f1f3f6','#5a6b85']};
+  const cell=(a,r)=>{if(!r)return '<td style="border:1px solid #d5dde8;padding:3px 8px;text-align:center;color:#9aa6b8">·</td>';const s2=st(r),[bg,fg]=CL[s2]||CL.none,x=O(r);
+    const v=a.kind==='quant'?(r.value==null&&r.valueText?r.valueText:fmt(x.sdi,2)):String(r.value??'–');return `<td style="border:1px solid #d5dde8;padding:3px 8px;text-align:center;background:${bg};color:${fg};font-weight:600">${esc(v)}</td>`};
+  const tbl=o.tbl?`<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px;margin:6px 0"><tr><th style="border:1px solid #d5dde8;padding:3px 8px;background:#f2f5fa;text-align:left">Xét nghiệm</th>${COLS.map(({p,x})=>`<th style="border:1px solid #d5dde8;padding:3px 8px;background:#f2f5fa">${esc(mLabel(p))}${x!=null?`<br><small>mẫu ${esc(x)}</small>`:''}</th>`).join('')}</tr>${AS.map(a=>`<tr><td style="border:1px solid #d5dde8;padding:3px 8px">${esc(a.name)}${a.kind==='quant'&&unitsOf(a)[0]?` <small style="color:#5a6b85">${esc(unitsOf(a)[0])}</small>`:''}</td>${COLS.map(({p,x})=>cell(a,inR.find(r=>r.aid===a.id&&r.programId===p.id&&(x==null||String(r.sample)===String(x))))).join('')}</tr>`).join('')}</table><div style="font-size:12px;color:#5a6b85">Định lượng: ô ghi ${scN(R.P0[0])}; định tính: ô ghi kết quả nộp. Xanh đạt · cam cảnh báo · đỏ không đạt · xám không đánh giá.</div>`:'';
+  const head=`KQ ${prov} ${rn} – ${yr}, chương trình ${nm}${sel.date?` (ngày mẫu ${fmtDMY(sel.date)})`:''}`;
+  const html=`<div style="font-family:Arial,sans-serif;font-size:14px;color:#1b2433">${o.greet?`<p>${esc(o.greet)}</p>`:''}<p>${esc(head)}</p><ul style="margin:4px 0 8px">${L1.map(l=>`<li>${esc(l.t.split(': ')[0])}: <b style="color:${(CL[l.c]||CL.none)[1]}">${esc(l.t.split(': ').slice(1).join(': '))}</b>${esc(l.x)}</li>`).join('')}</ul>
+    <p style="margin:8px 0 2px"><b>Lưu ý thêm:</b>${N.length?'':' không có chất không đạt hay cảnh báo.'}</p>${N.length?`<ul style="margin:2px 0 8px">${N.map(n=>`<li><span style="color:${(CL[n.c]||CL.none)[1]};font-weight:600">${esc(n.t)}</span>${n.act?`<br><i>${esc(n.act)}</i>`:''}</li>`).join('')}</ul>`:''}
+    ${tbl}${due.length?`<p style="margin:10px 0 2px"><b>Các đợt tiếp theo:</b></p><ul style="margin:2px 0">${due.map(e=>`<li>${WDS[new Date(e.e).getDay()]} ${fmtDMY(e.e)} – ${esc(e.code)} đợt ${esc(String(e.round))}${e.e>e.d?` (thực hiện ${calRange(e)})`:''}${vnHolIn(e.d,e.e)?` · có ngày lễ: ${esc(vnHolIn(e.d,e.e))}`:''}</li>`).join('')}</ul>`:''}</div>`;
+  const text=[o.greet||'',head,...L1.map(l=>'- '+l.t+l.x),'','Lưu ý thêm:'+(N.length?'':' không có chất không đạt hay cảnh báo.'),...N.map(n=>'• '+n.t+(n.act?'\n  '+n.act:'')),...(due.length?['','Các đợt tiếp theo:',...due.map(e=>`- ${fmtDMY(e.e)} – ${e.code} đợt ${e.round}`)]:[])].filter((x,i)=>x!==''||i>1).join('\n');
+  return {subj,html,text}}
+function eqMailDlg(skey){const s=findScheme(skey);if(!s)return;const k=UI.eqCmp;const st=UI.mailOpt??={tbl:true,cal:true,att:false,greet:''};
+  modal('Tóm tắt đợt để gửi mail',`<label class="fld"><span>Tiêu đề</span><input id="mlS"></label>
+  <label class="fld" style="margin-top:8px"><span>Lời chào (tuỳ chọn)</span><input id="mlG" placeholder="vd: Gửi chú Lộc, chị Tâm" value="${esc(st.greet)}"></label>
+  <div class="mlopt"><label class="chk"><input type="checkbox" id="mlT" ${st.tbl?'checked':''}> Kèm bảng kết quả của đợt</label><label class="chk"><input type="checkbox" id="mlC" ${st.cal?'checked':''}> Kèm các đợt tiếp theo (từ Lịch ngoại kiểm)</label><label class="chk"><input type="checkbox" id="mlA" ${st.att?'checked':''}> Liệt kê cả chất "cần lưu ý" (đạt nhưng |SDI| &gt; 1)</label></div>
+  <div class="row" style="margin:0 0 10px;gap:8px;flex-wrap:wrap"><button class="pri" id="mlCp">${I('check')} Sao chép nội dung</button><button id="mlCs">Sao chép tiêu đề</button><button id="mlMt">${I('mail')} Mở ứng dụng mail</button></div>
+  <div class="mlpv" id="mlP" contenteditable="true" spellcheck="false" aria-label="Nội dung mail, sửa được trước khi sao chép"></div>
+  <p class="muted" style="font-size:12.5px;margin:6px 0 0">Có thể sửa trực tiếp trong khung trên. Bấm <b>Sao chép nội dung</b> rồi dán vào Gmail / Outlook (giữ chữ đậm, màu và bảng).</p>
+  `,null,{wide:true});
+  let cur=null;const draw=()=>{st.tbl=$('#mlT').checked;st.cal=$('#mlC').checked;st.att=$('#mlA').checked;st.greet=$('#mlG').value.trim();cur=eqMailBuild(s,k,st);if(!cur)return;$('#mlS').value=cur.subj;$('#mlP').innerHTML=cur.html};
+  ['#mlT','#mlC','#mlA'].forEach(x=>$(x).onchange=draw);$('#mlG').oninput=draw;draw();
+  const cp=async(html,txt,msg)=>{try{if(window.ClipboardItem&&html){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})])}else await navigator.clipboard.writeText(txt);toast(msg)}catch(e){const r=document.createRange();r.selectNodeContents($('#mlP'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Đã chọn sẵn nội dung, bấm Ctrl/Cmd + C để sao chép')}};
+  $('#mlCp').onclick=()=>cp($('#mlP').innerHTML,$('#mlP').innerText,'Đã sao chép nội dung mail');
+  $('#mlCs').onclick=()=>cp(null,$('#mlS').value,'Đã sao chép tiêu đề');
+  $('#mlMt').onclick=()=>{const b=$('#mlP').innerText.slice(0,1800);location.href='mailto:?subject='+encodeURIComponent($('#mlS').value)+'&body='+encodeURIComponent(b)}}
 /* cài đặt chung cho một chương trình (áp dụng cho mọi máy tham gia) */
 function eqaSchEdit(key){
   const sc=findScheme(key);if(!sc)return;const P=sc.progs,p0=P[0];
@@ -3033,7 +3100,7 @@ const calRange=e=>e.d2?`${pad(new Date(e.d).getDate())}${new Date(e.d).getMonth(
 /* nhắc việc trên trang tổng quan: chỉ chương trình lab tham gia */
 function calTodo(){const t=today0(),it=[];calEvents().forEach(e=>{if(!calFollowed(e.code)||calDone(e))return;const n=Math.round(((e.kind==='due'?e.e:e.d)-t)/DAY),nm=`${e.code} ${e.name}`;
   if(e.kind==='due'&&n<0&&n>=-45)it.push({k:'over',act:'eqCal',id:'',n:-n,txt:`${nm} · đợt ${e.round}: quá hạn trả kết quả ${-n} ngày (hạn ${fmtDMY(e.e)}), chưa đánh dấu đã gửi`});
-  else if(e.kind==='due'&&n>=0&&n<=7)it.push({k:'due',act:'eqCal',id:'',n:7-n,txt:`${nm} · đợt ${e.round}: ${e.e>e.d?'thực hiện '+calRange(e):'hạn trả kết quả '+fmtDMY(e.e)} (${calLeft(e)})`});
+  else if(e.kind==='due'&&n>=0&&n<=7)it.push({k:'due',act:'eqCal',id:'',n:7-n,txt:`${nm} · đợt ${e.round}: ${e.e>e.d?'thực hiện '+calRange(e):'hạn trả kết quả '+fmtDMY(e.e)} (${calLeft(e)})${vnHolIn(e.d,e.e)?' · có ngày lễ trong đợt: '+vnHolIn(e.d,e.e)+', nên làm sớm':''}`});
   else if(e.kind==='send'&&n>=-1&&n<=5)it.push({k:'due',act:'eqCal',id:'',n:5-n,txt:`${nm}: nhận mẫu đợt ${e.round} ngày ${calRange(e)} (${calLeft(e)})${e.note?' · '+e.note:''}`})});return it}
 function calRow(e,t){const s=calSt(e,t),d=new Date(e.back?e.e:e.d),dn=calDone(e);
   const st=s==='over'?`<span class="badge fail">Trễ ${Math.round((t-e.e)/DAY)} ngày</span>`:s==='soon'||s==='now'?`<span class="badge warn">${calLeft(e)}</span>`:s==='done'?`<span class="badge ok">${e.kind==='due'?'Đã gửi KQ':'Đã nhận mẫu'}</span>`:s==='past'?'<span class="muted">Đã qua</span>':(e.d-t<=45*DAY?`<span class="muted">${calLeft(e)}</span>`:'');
@@ -3077,6 +3144,32 @@ function renderEqaCal(){
 /* (lịch tuần) */
 const calRd=e=>typeof e.round==='number'?`Đ${e.round}`:e.round;
 const calLbl=e=>e.kind==='send'?`Nhận mẫu · ${e.name}`:`${e.name} ${calRd(e)}`.trim();
+/* v12.0: ngày lễ, Tết Việt Nam trên lịch. Ngày nghỉ theo Bộ luật Lao động 2019, Điều 112; ngày âm lịch (Tết, Giỗ Tổ) tính bằng
+   thuật toán đổi âm – dương lịch của Hồ Ngọc Đức, múi giờ +7. Lịch nghỉ bù / nghỉ Tết chính thức theo thông báo hằng năm. */
+const LUNAR=(()=>{const PI=Math.PI,INT=Math.floor;
+  const jdFromDate=(dd,mm,yy)=>{const a=INT((14-mm)/12),y=yy+4800-a,m=mm+12*a-3;let jd=dd+INT((153*m+2)/5)+365*y+INT(y/4)-INT(y/100)+INT(y/400)-32045;if(jd<2299161)jd=dd+INT((153*m+2)/5)+365*y+INT(y/4)-32083;return jd};
+  const jdToDate=jd=>{let b,c;if(jd>2299160){const a=jd+32044;b=INT((4*a+3)/146097);c=a-INT((b*146097)/4)}else{b=0;c=jd+32082}const d=INT((4*c+3)/1461),e=c-INT((1461*d)/4),m=INT((5*e+2)/153);return [e-INT((153*m+2)/5)+1,m+3-12*INT(m/10),b*100+d-4800+INT(m/10)]};
+  const newMoon=k=>{const T=k/1236.85,T2=T*T,T3=T2*T,dr=PI/180;let J=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;J+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);
+    const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mp=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+    let C=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M);C=C-0.4068*Math.sin(Mp*dr)+0.0161*Math.sin(dr*2*Mp);C=C-0.0004*Math.sin(dr*3*Mp);C=C+0.0104*Math.sin(dr*2*F)-0.0051*Math.sin(dr*(M+Mp));C=C-0.0074*Math.sin(dr*(M-Mp))+0.0004*Math.sin(dr*(2*F+M));C=C-0.0004*Math.sin(dr*(2*F-M))-0.0006*Math.sin(dr*(2*F+Mp));C=C+0.0010*Math.sin(dr*(2*F-Mp))+0.0005*Math.sin(dr*(2*Mp+M));
+    const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return J+C-dt};
+  const nmDay=(k,tz)=>INT(newMoon(k)+0.5+tz/24);
+  const sunLong=jdn=>{const T=(jdn-2451545.0)/36525,T2=T*T,dr=PI/180,M=357.52910+35999.05030*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;let DL=(1.914600-0.004817*T-0.000014*T2)*Math.sin(dr*M);DL+=(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.000290*Math.sin(dr*3*M);let L=(L0+DL)*dr;return L-PI*2*INT(L/(PI*2))};
+  const sunLon=(d,tz)=>INT(sunLong(d-0.5-tz/24)/PI*6);
+  const m11=(yy,tz)=>{const k=INT((jdFromDate(31,12,yy)-2415021)/29.530588853);let nm=nmDay(k,tz);if(sunLon(nm,tz)>=9)nm=nmDay(k-1,tz);return nm};
+  const leapOff=(a11,tz)=>{const k=INT((a11-2415021.076998695)/29.530588853+0.5);let last,i=1,arc=sunLon(nmDay(k+i,tz),tz);do{last=arc;i++;arc=sunLon(nmDay(k+i,tz),tz)}while(arc!==last&&i<14);return i-1};
+  const l2s=(ld,lm,ly,tz=7)=>{let a11,b11;if(lm<11){a11=m11(ly-1,tz);b11=m11(ly,tz)}else{a11=m11(ly,tz);b11=m11(ly+1,tz)}const k=INT(0.5+(a11-2415021.076998695)/29.530588853);let off=lm-11;if(off<0)off+=12;
+    if(b11-a11>365){const lo=leapOff(a11,tz);if(off>=lo)off+=1}const r=jdToDate(nmDay(k+off,tz)+ld-1);return new Date(r[2],r[1]-1,r[0]).getTime()};
+  return {l2s}})();
+const VNH={};
+function vnHolYear(y){if(VNH[y])return VNH[y];const m={},add=(ts,n)=>{const k=new Date(ts).toDateString();m[k]=m[k]?m[k]+' · '+n:n};
+  add(new Date(y,0,1).getTime(),'Tết Dương lịch');
+  const t=LUNAR.l2s(1,1,y);add(t-DAY,'Giao thừa');add(t,'Mùng 1 Tết');add(t+DAY,'Mùng 2 Tết');add(t+2*DAY,'Mùng 3 Tết');
+  add(LUNAR.l2s(10,3,y),'Giỗ Tổ Hùng Vương');add(new Date(y,3,30).getTime(),'Giải phóng miền Nam 30/4');add(new Date(y,4,1).getTime(),'Quốc tế Lao động 1/5');add(new Date(y,8,2).getTime(),'Quốc khánh 2/9');
+  return VNH[y]=m}
+const vnHol=ts=>{if(ts==null||isNaN(ts))return '';const d=new Date(ts);return vnHolYear(d.getFullYear())[d.toDateString()]||''};
+const vnHolIn=(a,b)=>{const o=[];for(let x=today0x(a);x<=b&&o.length<9;x+=DAY){const h=vnHol(x);if(h)o.push(`${h} (${fmtD(x)})`)}return o.join(', ')};
+const today0x=ts=>{const d=new Date(ts);return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()};
 function calGrid(ev,t,F){const U=UI.cal,now=new Date();let m0=U.m;
   if(m0==null){const nx=ev.find(e=>e.e>=t);const b=new Date(nx&&nx.d-t>40*DAY?nx.d:t);m0=new Date(b.getFullYear(),b.getMonth(),1).getTime()}
   U.m=m0;const M=new Date(m0),mo=M.getMonth(),first=new Date(M.getFullYear(),mo,1),off=(first.getDay()+6)%7,start=first.getTime()-off*DAY;
@@ -3095,18 +3188,18 @@ function calGrid(ev,t,F){const U=UI.cal,now=new Date();let m0=U.m;
     const nl=Math.min(LMAX,Math.max(2,nLane));
     h+=`<div class="cwk" style="grid-template-rows:28px repeat(${nl},22px) ${hid.some(Boolean)?'18px':'6px'}">`;
     for(let c=0;c<7;c++){const dt=ws+c*DAY,D=new Date(dt),out=D.getMonth()!==mo,td=dt===t;
-      h+=`<div class="cday ${out?'out':''} ${c>4?'we':''} ${td?'today':''}" style="grid-column:${c+1}"><span class="dn">${D.getDate()}${D.getDate()===1?`<span class="dm"> Th${D.getMonth()+1}</span>`:''}</span></div>`}
+      const hn=vnHol(dt);h+=`<div class="cday ${out?'out':''} ${c>4?'we':''} ${td?'today':''} ${hn?'hol':''}" style="grid-column:${c+1}" ${hn?`title="${esc(hn)}"`:''}>${hn?`<span class="hl">${esc(hn)}</span>`:''}<span class="dn">${D.getDate()}${D.getDate()===1?`<span class="dm"> Th${D.getMonth()+1}</span>`:''}</span></div>`}
     L.filter(x=>x.l<LMAX&&x.g).forEach(x=>{const g=x.g,e=x.e,st=g.map(y=>calSt(y,t)),s=st.includes('over')?'over':st.every(v=>v==='done')?'done':st.find(v=>v!=='done')||st[0],nd=st.filter(v=>v==='done').length,cl=e.d<ws,cr=e.e>=we,endHere=!cr&&e.e>e.d;
       h+=`<button class="cbar grp ${e.kind} ${s} ${cl?'cl':''} ${cr?'cr':''}" style="grid-column:${x.c0+1}/${x.c1+2};grid-row:${x.l+2}" data-act="calGrp" data-id="${esc(g.map(y=>y.id).join('~'))}" title="${esc(`${e.prov} · ${g.length} ${e.kind==='send'?'lần nhận mẫu':'đợt'} · ${calRange(e)}\n`+g.map(y=>`${calSt(y,t)==='done'?'✓ ':'• '}${y.name} ${calRd(y)}`).join('\n'))}"><span class="cnt">${g.length}</span><span class="cbt2"><b>${esc(e.prov)}</b> · ${esc(g.map(y=>y.name).join(', '))}</span>${nd?`<span class="ce">${nd}/${g.length} xong</span>`:endHere&&x.c1>x.c0?`<span class="ce">${e.kind==='due'?'hạn':'đến'} ${pad(new Date(e.e).getDate())}</span>`:''}</button>`});
     L.filter(x=>x.l<LMAX&&!x.g).forEach(x=>{const e=x.e,s=calSt(e,t),cl=e.d<ws,cr=e.e>=we,endHere=!cr&&e.e>e.d;
-      h+=`<button class="cbar ${e.kind} ${s} ${cl?'cl':''} ${cr?'cr':''}" style="grid-column:${x.c0+1}/${x.c1+2};grid-row:${x.l+2}" data-act="calEv" data-id="${esc(e.id)}" title="${esc(`${e.code} ${e.name} · ${e.prov}\n${CALK[e.kind]} · ${e.kind==='send'?'lần gửi':'đợt'} ${e.round} · ${calRange(e)}${e.note?'\n'+e.note:''}${s==='done'?'\nĐã xong':s==='over'?'\nQuá hạn, chưa đánh dấu':''}`)}">${s==='done'?I('check'):''}<span class="cbt2">${esc(calLbl(e))}</span>${endHere&&x.c1>x.c0?`<span class="ce">${e.kind==='due'?'hạn':'đến'} ${pad(new Date(e.e).getDate())}</span>`:''}</button>`});
+      h+=`<button class="cbar ${e.kind} ${s} ${cl?'cl':''} ${cr?'cr':''}" style="grid-column:${x.c0+1}/${x.c1+2};grid-row:${x.l+2}" data-act="calEv" data-id="${esc(e.id)}" title="${esc(`${e.code} ${e.name} · ${e.prov}\n${CALK[e.kind]} · ${e.kind==='send'?'lần gửi':'đợt'} ${e.round} · ${calRange(e)}${e.note?'\n'+e.note:''}${s==='done'?'\nĐã xong':s==='over'?'\nQuá hạn, chưa đánh dấu':''}${vnHolIn(e.d,e.e)?'\n⚠ Có ngày lễ trong đợt: '+vnHolIn(e.d,e.e):''}`)}">${s==='done'?I('check'):''}<span class="cbt2">${esc(calLbl(e))}</span>${endHere&&x.c1>x.c0?`<span class="ce">${e.kind==='due'?'hạn':'đến'} ${pad(new Date(e.e).getDate())}</span>`:''}</button>`});
     hid.forEach((n,c)=>{if(n)h+=`<button class="cmore" style="grid-column:${c+1};grid-row:${nl+2}" data-act="calDay" data-id="${ws+c*DAY}">+${n}<span class="hm"> mốc</span></button>`});
     h+='</div>'}
-  return h+`<div class="calleg"><span class="cbar send lg">Nhận mẫu</span><span class="cbar due lg">Đợt trả KQ</span><span class="cbar due now lg">Đang thực hiện</span><span class="cbar due done lg">Đã gửi</span><span class="cbar due over lg">Quá hạn</span> · bấm vào thanh để xem chi tiết và đánh dấu</div></div>`}
+  return h+`<div class="calleg"><span class="hlg">Ngày lễ, Tết</span><span class="cbar send lg">Nhận mẫu</span><span class="cbar due lg">Đợt trả KQ</span><span class="cbar due now lg">Đang thực hiện</span><span class="cbar due done lg">Đã gửi</span><span class="cbar due over lg">Quá hạn</span> · bấm vào thanh để xem chi tiết và đánh dấu</div></div>`}
 function calEvDlg(id){const e=calEvents().find(x=>x.id===id);if(!e)return;const s=calSt(e),dn=calDone(e);
   modal(`${e.code} · ${e.name}`,`<div class="cevd"><p><span class="ck ${e.kind}">${CALK[e.kind]}</span> ${e.kind==='send'?'Lần gửi':'Đợt'} <b>${e.round}</b> · ${esc(e.prov)}${e.maker&&e.maker!=='TTKCXN'?' · vật liệu '+esc(e.maker):''}</p>
   <p>${e.e>e.d?`Thời gian: <b>${WDS[new Date(e.d).getDay()]} ${fmtDMY(e.d)}</b> → <b>${WDS[new Date(e.e).getDay()]} ${fmtDMY(e.e)}</b>`:`Ngày: <b>${WDS[new Date(e.d).getDay()]} ${fmtDMY(e.d)}</b>`} · ${s==='done'?'<span class="badge ok">Đã xong</span>':s==='over'?'<span class="badge fail">Quá hạn</span>':`<span class="badge ${s==='soon'||s==='now'?'warn':''}">${calLeft(e)}</span>`}</p>
-  ${e.note?`<p class="muted">${esc(e.note)}</p>`:''}${calFollowed(e.code)?'':'<p class="muted">Chương trình này chưa được đánh dấu là lab tham gia.</p>'}</div>`,()=>{const c=CAL();if(c.done[id])delete c.done[id];else c.done[id]=Date.now();save();render()},{saveLabel:dn?'Bỏ đánh dấu':e.kind==='due'?'Đánh dấu đã gửi KQ':'Đánh dấu đã nhận mẫu'})}
+  ${e.note?`<p class="muted">${esc(e.note)}</p>`:''}${vnHolIn(e.d,e.e)?`<p style="color:var(--fail);font-weight:600">⚠ Có ngày lễ trong đợt: ${esc(vnHolIn(e.d,e.e))}. Nên chạy mẫu và gửi kết quả sớm.</p>`:''}${calFollowed(e.code)?'':'<p class="muted">Chương trình này chưa được đánh dấu là lab tham gia.</p>'}</div>`,()=>{const c=CAL();if(c.done[id])delete c.done[id];else c.done[id]=Date.now();save();render()},{saveLabel:dn?'Bỏ đánh dấu':e.kind==='due'?'Đánh dấu đã gửi KQ':'Đánh dấu đã nhận mẫu'})}
 /* lịch tháng dạng "lịch nhỏ + danh sách theo tuần": không cắt chữ, thêm bao nhiêu chương trình cũng hiện đủ */
 function calMonth0(ev,t){const U=UI.cal;let m0=U.m;if(m0==null){const nx=ev.find(e=>e.e>=t);const b=new Date(nx&&nx.d-t>40*DAY?nx.d:t);m0=new Date(b.getFullYear(),b.getMonth(),1).getTime()}U.m=m0;return m0}
 function calAgenda(ev,t){const U=UI.cal,m0=calMonth0(ev,t),M=new Date(m0),mo=M.getMonth(),first=new Date(M.getFullYear(),mo,1).getTime(),last=new Date(M.getFullYear(),mo+1,0).getTime();
@@ -3116,8 +3209,8 @@ function calAgenda(ev,t){const U=UI.cal,m0=calMonth0(ev,t),M=new Date(m0),mo=M.g
   /* lịch nhỏ */
   let mini=`<div class="cmini"><div class="cmh">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cmg">`;
   for(let i=0;i<weeks*7;i++){const dt=start+i*DAY,D=new Date(dt),out=D.getMonth()!==mo,act=ev.filter(e=>e.d<=dt&&e.e>=dt),n=act.length,st=act.some(e=>calSt(e,t)==='over')?'over':act.length&&act.every(calDone)?'done':act.some(e=>e.kind==='due')?'due':n?'send':'';
-    mini+=`<button class="cmd ${out?'out':''} ${dt===t?'today':''} ${i%7>4?'we':''}" data-act="calWk" data-id="${start+Math.floor(i/7)*7*DAY}" ${n?`title="${n} mốc ngày ${fmtDMY(dt)}"`:'tabindex="-1"'}><span class="dn">${D.getDate()}</span>${n?`<span class="cmc ${st}">${n}</span>`:''}</button>`}
-  mini+=`</div><div class="cml"><span><i class="cmc send"></i>nhận mẫu</span><span><i class="cmc due"></i>trả KQ</span><span><i class="cmc done"></i>đã xong</span><span><i class="cmc over"></i>quá hạn</span></div><p class="muted" style="font-size:12px;margin:6px 0 0">Số trong ô là số đợt đang diễn ra trong ngày. Bấm vào ngày để nhảy tới tuần đó.</p></div>`;
+    mini+=`<button class="cmd ${out?'out':''} ${dt===t?'today':''} ${i%7>4?'we':''} ${vnHol(dt)?'hol':''}" data-act="calWk" data-id="${start+Math.floor(i/7)*7*DAY}" ${n||vnHol(dt)?`title="${esc([vnHol(dt),n?n+' mốc ngày '+fmtDMY(dt):''].filter(Boolean).join(' · '))}"`:''} ${n?'':'tabindex="-1"'}><span class="dn">${D.getDate()}</span>${n?`<span class="cmc ${st}">${n}</span>`:''}</button>`}
+  mini+=`</div><div class="cml"><span><i class="cmc hol"></i>ngày lễ, Tết</span><span><i class="cmc send"></i>nhận mẫu</span><span><i class="cmc due"></i>trả KQ</span><span><i class="cmc done"></i>đã xong</span><span><i class="cmc over"></i>quá hạn</span></div><p class="muted" style="font-size:12px;margin:6px 0 0">Số trong ô là số đợt đang diễn ra trong ngày. Bấm vào ngày để nhảy tới tuần đó.</p></div>`;
   /* danh sách theo tuần: mỗi nhóm = cùng đơn vị + cùng loại + cùng khoảng ngày */
   const gm=new Map();inV.forEach(e=>{const k=e.prov+'|'+e.kind+'|'+e.d+'|'+e.e;if(!gm.has(k))gm.set(k,[]);gm.get(k).push(e)});
   const G=[...gm.values()].map(g=>g.sort((a,b)=>a.name.localeCompare(b.name,'vi'))).sort((a,b)=>a[0].d-b[0].d||a[0].e-b[0].e||provOrd(a[0].prov)-provOrd(b[0].prov));
