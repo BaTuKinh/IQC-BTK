@@ -209,6 +209,25 @@ body:has(dialog[open]) .dot.fail::after{animation:none;opacity:0}
 .lvl2 .ctl.q label.fld{flex:0 1 240px;min-width:150px}
 .lvl2 .ctl.q .live{flex:1 1 160px;font-size:14px}
 .entry .metarow>button{margin-left:auto}
+/* v13.19: cột phải trang xét nghiệm */
+.tgrid{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.tgrid>.tmain{flex:999 1 560px;min-width:0}
+.tside{flex:1 1 300px;min-width:280px;display:flex;flex-direction:column;gap:12px}
+.tbox{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--card)}
+.tbox h4{margin:0 0 8px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
+.tbox h4{flex-wrap:wrap}.tbox h4 small{flex-basis:100%;margin-left:22px;font-weight:500;color:var(--mute);font-size:12px}
+.tbox .kv2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tbox .kv2>div{background:var(--soft);border-radius:var(--r-sm);padding:8px 10px;min-width:0}
+.tbox .kv2 .k{font-size:12px;color:var(--mute)}.tbox .kv2 .v{font-size:19px;font-weight:750;line-height:1.25}.tbox .kv2 .s{font-size:12px;color:var(--ink2)}
+.tbox .bl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tbox .lvs{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.tbox .lvs>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;align-items:baseline}
+.tbox .lvs b{font-weight:650}
+.tbox .rl{font-size:12.5px;color:var(--ink2);margin-top:8px;line-height:1.5}
+.tbox .tev{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.tbox .tev>div{display:flex;gap:10px}.tbox .tev .d{flex:0 0 46px;color:var(--mute)}
+.tbox .eqmini{border:0;padding:0;margin:0;background:none;flex-direction:column;align-items:flex-start;gap:6px}
+.tbox .eqmini .sm{margin-left:0}
 .live.ok{color:var(--ok)}.live.warn{color:var(--warn)}.live.fail{color:var(--fail)}
 .savebtn{min-height:42px;padding:9px 18px;flex:0 0 auto!important}
 
@@ -791,7 +810,7 @@ const nsxTxt=(l,d)=>l&&isFinite(l.nsxLcl)&&isFinite(l.nsxUcl)?`giới hạn NSX 
 function inVal(t,raw){const v=num(raw);if(isNaN(v))return{err:'không phải số'};if(isLog(t)){if(!(v>0))return{err:'nồng độ phải > 0 để tính log10'};return{value:Math.log10(v),raw:v}}return{value:v}}
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='13.18';
+const APP_VER='13.19';
 /* QCID-CALC:BEGIN — hàm tính thuần cho QC bộ xét nghiệm nhiễm (v13.0).
    Nguồn: [TR] Roche "Thực hành QC nâng cao cho bộ xét nghiệm nhiễm (QCID)" 08/2026; [XL] bài tập Thiết lập giới hạn và Sigma.
    Không dùng DOM, không đọc S. Test: tools/qcid-test.mjs (so với số liệu Excel). */
@@ -1292,8 +1311,8 @@ function renderMain(){
   const hasLog=(S.log||[]).some(l=>l.testId===t.id);
   const nav=[['s-sum','Nhập & tóm tắt'],...(t.levels.length?[['s-chart','Biểu đồ'],['s-stat','Thống kê']]:[]),...(t.type==='quant'&&(t.bias||t.sub==='sero'||t.sub==='mol')?[['s-sig','Sigma & quy trình']]:[]),...(t.sub==='coi'?[['s-als','Sigma ALS']]:[]),...(t.dpmo&&t.dpmo.on?[['s-dpmo','DPMO']]:[]),...(CAPA().some(c=>c.testId===t.id)?[['s-capa','Phiếu khắc phục']]:[]),['s-tab','Kết quả'],...(hasLog?[['s-log','Nhật ký']]:[])];
   let h=`<nav class="snav" aria-label="Các phần của xét nghiệm">${nav.map(([id,l],i)=>`<a href="#${id}" class="${i?'':'on'}">${l}</a>`).join('')}</nav>`;
-  h+=`<div class="card" id="s-sum"><div class="thead"><div class="tt"><div class="crumb">${I('flask')} ${esc(dev?.name||'')}${dev?.location?' · '+esc(dev.location):''}</div><div class="tline"><h2>${esc(t.name)} <span class="badge ${st==='none'?'':st}">${STL[st]}</span></h2><div class="meta"><span class="badge">${typeName[t.type]}</span>${t.sub&&SUBN[t.sub]?`<span class="badge">${SUBN[t.sub]}</span><span class="badge" title="Giới hạn đang dùng">${t.phase==='lab'?'Giới hạn lab · 1-3s':'Giới hạn NSX'}</span>`:''}${t.unit?`<span class="badge">${esc(t.unit)}</span>`:''}${tea?`<span class="badge">${tea}</span>`:''}<span class="badge">${t.levels.length} mức QC</span></div></div>${eqaMini(t)}</div>
-  <div class="tbar"><button data-act="newEvent" data-id="${t.id}">${I('cal')} Sự kiện</button><button data-act="editParams" data-id="${t.id}">${I('sliders')} Mean/SD/TEa</button>${t.type==='quant'&&t.sub?`<button data-act="labLim" data-id="${t.id}">${I('check')} Giới hạn lab</button>`:''}<button data-act="editTest" data-id="${t.id}">${I('list')} Khai báo</button><details class="menuwrap"><summary aria-label="Thêm thao tác">${I('more')}<span class="lbm">Thêm</span></summary><div class="dd" role="menu"><button data-act="quick" data-id="${t.deviceId}" role="menuitem">${I('zap')} Nhập nhanh cả máy</button>${t.type==='quant'?`<button data-act="lotChg" data-id="${t.id}" role="menuitem">${I('sliders')} Đổi lô QC · SD/CV gộp</button><button data-act="biasCfg" data-id="${t.id}" role="menuitem">${I('sliders')} Sigma · nguồn Bias</button>`:''}<hr><button data-act="xlsx" data-id="${t.id}" role="menuitem">${I('download')} Xuất Excel</button><button data-act="csv" data-id="${t.id}" role="menuitem">${I('download')} Xuất CSV</button><button data-act="report" role="menuitem">${I('file')} Báo cáo / in PDF</button><hr><button class="danger" data-act="delTest" data-id="${t.id}" role="menuitem">${I('trash')} Xóa xét nghiệm</button></div></details></div></div>${VIEW?sumHTML(t,res,out):''}${entryHTML(t,res,out)}</div>`;
+  h+=`<div class="card" id="s-sum"><div class="thead"><div class="tt"><div class="crumb">${I('flask')} ${esc(dev?.name||'')}${dev?.location?' · '+esc(dev.location):''}</div><div class="tline"><h2>${esc(t.name)} <span class="badge ${st==='none'?'':st}">${STL[st]}</span></h2><div class="meta"><span class="badge">${typeName[t.type]}</span>${t.sub&&SUBN[t.sub]?`<span class="badge">${SUBN[t.sub]}</span><span class="badge" title="Giới hạn đang dùng">${t.phase==='lab'?'Giới hạn lab · 1-3s':'Giới hạn NSX'}</span>`:''}${t.unit?`<span class="badge">${esc(t.unit)}</span>`:''}${tea?`<span class="badge">${tea}</span>`:''}<span class="badge">${t.levels.length} mức QC</span></div></div></div>
+  <div class="tbar"><button data-act="newEvent" data-id="${t.id}">${I('cal')} Sự kiện</button><button data-act="editParams" data-id="${t.id}">${I('sliders')} Mean/SD/TEa</button>${t.type==='quant'&&t.sub?`<button data-act="labLim" data-id="${t.id}">${I('check')} Giới hạn lab</button>`:''}<button data-act="editTest" data-id="${t.id}">${I('list')} Khai báo</button><details class="menuwrap"><summary aria-label="Thêm thao tác">${I('more')}<span class="lbm">Thêm</span></summary><div class="dd" role="menu"><button data-act="quick" data-id="${t.deviceId}" role="menuitem">${I('zap')} Nhập nhanh cả máy</button>${t.type==='quant'?`<button data-act="lotChg" data-id="${t.id}" role="menuitem">${I('sliders')} Đổi lô QC · SD/CV gộp</button><button data-act="biasCfg" data-id="${t.id}" role="menuitem">${I('sliders')} Sigma · nguồn Bias</button>`:''}<hr><button data-act="xlsx" data-id="${t.id}" role="menuitem">${I('download')} Xuất Excel</button><button data-act="csv" data-id="${t.id}" role="menuitem">${I('download')} Xuất CSV</button><button data-act="report" role="menuitem">${I('file')} Báo cáo / in PDF</button><hr><button class="danger" data-act="delTest" data-id="${t.id}" role="menuitem">${I('trash')} Xóa xét nghiệm</button></div></details></div></div><div class="tgrid"><div class="tmain">${VIEW?sumHTML(t,res,out):''}${entryHTML(t,res,out)}${t.levels.length?'':'<p class="muted" style="margin:0">Chưa có mức QC.</p>'}</div>${sideHTML(t,res,out)}</div></div>`;
   if(UI.flash){h+=UI.flash;UI.flash=null}
   else if(res.length){
     const lastTs=res[res.length-1].ts;
@@ -1396,6 +1415,25 @@ function sumHTML(t,res,out){
 }
 function optSt(t,l,x){const dv=t.scale.indexOf(x)-t.scale.indexOf(l.expected),tol=l.tol||0;return Math.abs(dv)>tol?'fail':(tol>0&&Math.abs(dv)===tol?'warn':'ok')}
 function optLive(inp){const lb=inp.closest('label'),lv=inp.closest('.ctl')?.querySelector('.live');if(!lv)return;const st=lb.dataset.st;if(!inp.value){lv.className='live';lv.textContent='';return}lv.className='live '+st;lv.textContent=st==='ok'?'✓ Đúng mục tiêu':st==='warn'?'! Sát giới hạn':'✕ Không đạt mục tiêu: kiểm tra trước khi lưu'}
+function sideHTML(t,res,out){
+  const d=Math.max(t.dec??2,isLog(t)?3:0),q=t.type==='quant',last=res[res.length-1],due=isDue(t);
+  const lt=last?last.ts:0,rr=res.filter(r=>r.ts>lt-30*864e5&&out[r.id]),n=k=>rr.filter(r=>out[r.id].status===k).length,nf=n('fail'),nw=n('warn'),nok=n('ok');
+  const pct=rr.length?Math.round((rr.length-nf)/rr.length*100):null;
+  const cp=CAPA().filter(c=>c.testId===t.id&&c.status==='open');
+  let h=`<div class="tbox"><h4>${I('check')} Tình trạng <small>30 ngày đến lần chạy cuối</small></h4><div class="kv2"><div><div class="k">${q?'Không vi phạm':'Đạt mục tiêu'}</div><div class="v">${pct==null?'–':pct+'%'}</div><div class="s">${rr.length?`${rr.length-nf}/${rr.length} kết quả`:'chưa có kết quả'}</div></div><div><div class="k">Lần chạy cuối</div><div class="v" style="font-size:16px;margin-top:2px">${last?fmtDMY(last.ts):'–'}</div><div class="s">${last?fmtDT(last.ts).split(' ').pop():''}${due?` · <span style="color:var(--ev);font-weight:600">chưa chạy hôm nay</span>`:last?' · <span style="color:var(--ok);font-weight:600">đã chạy hôm nay</span>':''}</div></div></div>`;
+  if(rr.length)h+=`<div class="bl"><span class="badge ok">✓ ${nok} đạt</span>${nw?`<span class="badge warn">! ${nw} cảnh báo</span>`:''}${nf?`<span class="badge fail">✕ ${nf} vi phạm</span>`:''}</div>`;
+  if(cp.length)h+=`<div class="rl"><a href="#s-capa" style="font-weight:600;color:var(--fail)">${I('file')} ${cp.length} phiếu khắc phục đang mở</a></div>`;
+  h+='</div>';
+  if(q&&t.levels.length){
+    const SD=num(t.tea?.value)>0?sigData(t,res,out):null,sg=id=>{const x=SD&&SD.L.find(y=>y.l.id===id);return x&&isFinite(x.sig)?x.sig:null};
+    const R={...defaultRules,...(t.rules||{})},rl=Object.keys(ruleNames).filter(k=>R[k]!==false).map(k=>ruleNames[k]);
+    h+=`<div class="tbox"><h4>${I('sliders')} Thông số đang dùng${num(t.tea?.value)>0?`<small>TEa ${t.tea.value}${t.tea.kind==='pct'?'%':' '+esc(t.unit||'')}</small>`:''}</h4><div class="lvs">${t.levels.map(l=>{if(isAsym(l))return`<div><b>${esc(l.name)}</b><span class="muted">bất đối xứng · UCL ${fmt(l.nsxUcl,d)}</span></div>`;const s=sg(l.id);return`<div><b>${esc(l.name)}</b><span>${isLog(t)?`SD ${fmt(l.sd,d)} log`:`CV ${fmt(l.sd/l.mean*100,1)}%`}${s!=null?` · Sigma <b style="color:var(--${s>=4?'ok':s>=3?'warn':'fail'})">${fmt(s,1)}</b>`:''}</span></div>`}).join('')}</div><div class="rl">Quy tắc: <b>${rl.join(' / ')||'–'}</b>${t.phase==='lab'?' · giới hạn lab':t.sub?' · giới hạn NSX':''}</div>${SD?'<div class="rl muted">Sigma: lô hiện tại, loại điểm vi phạm.</div>':''}</div>`;
+  }
+  const eq=eqaMini(t);if(eq)h+=`<div class="tbox">${eq}</div>`;
+  const ev=evFor(t).slice(-4).reverse();
+  h+=`<div class="tbox"><h4>${I('cal')} Sự kiện gần đây</h4>${ev.length?`<div class="tev">${ev.map(e=>`<div><span class="d">${fmtDMY(e.ts).slice(0,5)}</span><span><b>${esc(EVT[e.type]?.n||'Sự kiện')}</b>${e.note?' · '+esc(String(e.note).slice(0,80)):''}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0;font-size:13px">Chưa có sự kiện.</p>'}${VIEW?'':`<button class="sm" data-act="newEvent" data-id="${t.id}" style="margin-top:8px">${I('plus')} Ghi sự kiện</button>`}</div>`;
+  return `<aside class="tside" aria-label="Tóm tắt xét nghiệm">${h}</aside>`;
+}
 function lastLine(t,l,res,out){
   const d=t.dec??2,q=t.type==='quant',pts=res.filter(r=>r.levelId===l.id&&out[r.id]),last=pts[pts.length-1];
   if(!last)return `<div class="lst muted">Chưa có kết quả</div>`;
