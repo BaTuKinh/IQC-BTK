@@ -353,6 +353,8 @@ header .menu{display:none}.closemenu{display:none}.ic{display:none}
 /* ===== report / print (giữ màu cố định) ===== */
 #rep{position:fixed;inset:0;z-index:30;background:#fff;color:#111;overflow:auto;display:none;--ink:#111;--ink2:#333;--mute:#555;--line:#d9dde4;--line2:#c9ced8;--accent:#1d5fd1;--ok:#0f7553;--warn:#b45309;--fail:#c42b3b;--band:rgba(29,95,209,.10);--band2:rgba(180,83,9,.08);--grid:#7b8494;--soft:#f1f4f9;--ev:#6a47c7;--ev-soft:#f5f1fd;--ok-soft:#e5f4ee;--warn-soft:#fdf2e3;--fail-soft:#fdecee;--card:#fff;--bg:#fff;color-scheme:light}
 #rep.on{display:block}
+table.capa td{vertical-align:top}table.capa td:first-child{min-width:260px}table.capa input:not([type=checkbox]),table.capa textarea{width:100%;min-width:140px}table.capa select{min-width:76px}
+.capadoc table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:12.5px}.capadoc td,.capadoc th{border:1px solid #ccc;padding:4px 6px;vertical-align:top}.capadoc table.kv td:first-child{width:170px;font-weight:600}.capadoc h2{font-size:15px;margin:14px 0 4px}.capadoc .sig{display:flex;justify-content:space-around;margin:28px 0 60px;font-weight:600;text-align:center}
 #rep .bar{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;display:flex;gap:8px;z-index:2}
 #rep .page{max-width:960px;margin:0 auto;padding:20px 16px}
 #rep h1{font-size:22px;margin:0 0 4px}#rep h2{font-size:16px;margin:22px 0 8px;border-bottom:2px solid #1d5fd1;padding-bottom:3px}
@@ -667,6 +669,7 @@ header [data-act=data].syncbad{position:relative}header [data-act=data].syncbad:
 .cmd.hol{background:#fdeeee}.cmd.hol .dn{color:#b4232c;font-weight:700}.cmc.hol{background:#fdeeee;border:1px solid #e9a3a7}
 .hlg{display:inline-block;padding:2px 9px;border-radius:6px;background:#fdeeee;color:#b4232c;font-weight:650;border:1px solid #f1c4c7}
 .mlopt{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}.mlpv{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;max-height:52vh;overflow:auto;outline:none}.mlpv :is(table,tr,th,td,ul,li,p,b,i,span,br){all:revert}.mlpv:focus{border-color:var(--accent)}
+.sug{margin-top:10px;font-size:13px}.sug ul{margin:4px 0 0;padding-left:20px}
 </style>
 </head>
 <body>
@@ -716,12 +719,82 @@ const fmtDT=ts=>{const d=new Date(ts);return `${pad(d.getDate())}/${pad(d.getMon
 const fmtD=ts=>{const d=new Date(ts);return `${pad(d.getDate())}/${pad(d.getMonth()+1)}`};
 const toLocal=ts=>{const d=new Date(ts);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const nowLocal=()=>toLocal(Date.now());
-const typeName={quant:'Định lượng',qual:'Định tính',semi:'Định tính có thang đo'};
+const typeName={quant:'Định lượng',qual:'Định tính',semi:'Định tính thang bậc (±, 1+…)'};/* v13.4: đổi nhãn semi cho khỏi nhầm với định tính có thang đo số (COI) */
 const defaultRules={r12:true,r13:true,r22:true,r4s:true,r41:true,r10x:true};
 const ruleNames={r12:'1-2s (cảnh báo)',r13:'1-3s',r22:'2-2s',r4s:'R-4s',r41:'4-1s',r10x:'10x'};
+/* v13.2 – nhóm QC bộ nhiễm (QCID) cho xét nghiệm định lượng. Quy tắc mặc định khi còn dùng giới hạn NSX [Roche QCID 2026, slide 16–17]:
+   huyết thanh học 1-3s/2-2s/R-4s; SHPT 1-3s (= ngoài giới hạn NSX). */
+const SUBN={sero:'Huyết thanh học định lượng',mol:'SHPT định lượng (log10)',coi:'Định tính có thang đo số (COI, S/CO)'};
+const SUBRULES={sero:{r12:false,r13:true,r22:true,r4s:true,r41:false,r10x:false},mol:{r12:false,r13:true,r22:false,r4s:false,r41:false,r10x:false},coi:{r12:false,r13:true,r22:false,r4s:false,r41:false,r10x:false}};
+/* v13.4 – mức QC bất đối xứng (mức âm của định tính có thang đo số): Đạt khi LCL ≤ KQ < UCL, UCL/LCL lấy từ giới hạn NSX [Roche QCID 2026, slide 16; XL 02 cột E] */
+const isAsym=l=>!!(l&&l.track==='asym');
+const asymOf=l=>isAsym(l)?{lcl:l.nsxLcl,ucl:l.nsxUcl}:{};
+const ASYM_FLAG='Vượt UCL (QC bất đối xứng)';
+const isLog=t=>!!(t&&t.type==='quant'&&t.log10);
+const rsOf=t=>t&&t.type==='quant'&&t.sub?{rs:{...defaultRules,...(t.rules||{})}}:{};/* v13.3: lưu bộ quy tắc theo kết quả cho xét nghiệm QCID */
+const fmtRaw=v=>v==null||!isFinite(v)?'–':Math.abs(v)>=1000?Math.round(v).toLocaleString('vi-VN'):String(+(+v).toPrecision(4));
+const rawTxt=(t,r)=>isLog(t)&&r.raw!=null?`${fmtRaw(r.raw)} ${t.unit||''}`.trim():'';
+const nsxTxt=(l,d)=>l&&isFinite(l.nsxLcl)&&isFinite(l.nsxUcl)?`giới hạn NSX ${fmt(l.nsxLcl,d)}–${fmt(l.nsxUcl,d)}`:'';
+/* đổi giá trị nhập sang giá trị đánh giá: xét nghiệm log10 nhận nồng độ > 0 */
+function inVal(t,raw){const v=num(raw);if(isNaN(v))return{err:'không phải số'};if(isLog(t)){if(!(v>0))return{err:'nồng độ phải > 0 để tính log10'};return{value:Math.log10(v),raw:v}}return{value:v}}
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='12.3';
+const APP_VER='13.13';
+/* QCID-CALC:BEGIN — hàm tính thuần cho QC bộ xét nghiệm nhiễm (v13.0).
+   Nguồn: [TR] Roche "Thực hành QC nâng cao cho bộ xét nghiệm nhiễm (QCID)" 08/2026; [XL] bài tập Thiết lập giới hạn và Sigma.
+   Không dùng DOM, không đọc S. Test: tools/qcid-test.mjs (so với số liệu Excel). */
+const QC=(()=>{
+  const fin=x=>typeof x==='number'&&isFinite(x);
+  const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;                       /* AVERAGE */
+  const sd=a=>{if(a.length<2)return NaN;const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))}; /* STDEV.S */
+  const cv=a=>sd(a)/mean(a)*100;
+  /* Φ⁻¹ = NORMSINV của Excel. Thuật toán Acklam (sai số tương đối < 1,2e-9) */
+  const A=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.3577518672690,-30.66479806614716,2.506628277459239],
+        B=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
+        C=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+        D=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];
+  function normsinv(p){
+    if(!(p>0&&p<1))return p===0?-Infinity:p===1?Infinity:NaN;
+    const pl=0.02425;let q,r;
+    if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((C[0]*q+C[1])*q+C[2])*q+C[3])*q+C[4])*q+C[5])/((((D[0]*q+D[1])*q+D[2])*q+D[3])*q+1)}
+    if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return-(((((C[0]*q+C[1])*q+C[2])*q+C[3])*q+C[4])*q+C[5])/((((D[0]*q+D[1])*q+D[2])*q+D[3])*q+1)}
+    q=p-0.5;r=q*q;return(((((A[0]*r+A[1])*r+A[2])*r+A[3])*r+A[4])*r+A[5])*q/(((((B[0]*r+B[1])*r+B[2])*r+B[3])*r+B[4])*r+1)}
+  /* DPMO = n_defects / n_units × opportunities × 10^6  [TR slide 22; XL 01 ô J9, U9] */
+  const dpmo=(def,units,opp=1)=>units>0?def/units*(opp||1)*1e6:NaN;
+  /* Sigma từ DPMO  [XL 01 ô K9, W9, AA7]: DPMO=0 → 6; p>0,933199 → 0; p>0,5 → 1,5−|Φ⁻¹(p)|; còn lại |Φ⁻¹(p)|+1,5 */
+  const sigmaDpmo=d=>{if(!fin(d)||d<0)return NaN;if(d===0)return 6;const p=d/1e6;if(p>0.933199)return 0;return p>0.5?1.5-Math.abs(normsinv(p)):Math.abs(normsinv(p))+1.5};
+  /* Sigma TEa = (TEa − |Bias|)/SD  hoặc  (TEa% − |Bias%|)/CV%  [TR slide 40; XL 03 ô AE12, XL 04 ô AB14] */
+  const sigmaTea=(tea,bias,spread)=>fin(tea)&&fin(bias)&&spread>0?(tea-Math.abs(bias))/spread:NaN;
+  /* ALS = x̄QC − CO; ALS% = (x̄QC − CO)/x̄QC; Sigma ALS = (x̄QC − CO)/S_meas  [TR slide 25, 27; XL 02 ô X9, X10] */
+  const als=(m,co)=>m-co,alsPct=(m,co)=>(m-co)/m*100,sigmaAls=(m,co,s)=>fin(m)&&fin(co)&&s>0?(m-co)/s:NaN;
+  /* TAE = |Bias| + 1,65 × SD (hoặc %Bias, %CV)  [TR slide 32] */
+  const tae=(bias,spread,z=1.65)=>Math.abs(bias)+z*spread;
+  /* SD lô QC mới = Mean_new × CV_old / 100  [TR slide 60, CLSI C24] */
+  const sdFromCv=(mNew,cvOld)=>mNew*cvOld/100;
+  /* SD (hoặc CV) gộp = √( Σ(nᵢ−1)·vᵢ² / (Σnᵢ − k) )  [TR slide 62, 94] ; g = [{n, v}] */
+  const pooled=g=>{const k=g.length,N=g.reduce((s,x)=>s+x.n,0);return N-k>0?Math.sqrt(g.reduce((s,x)=>s+(x.n-1)*x.v*x.v,0)/(N-k)):NaN};
+  /* Hồi quy y (KQ lab) theo x (KQ peer EQA) = SLOPE / INTERCEPT / RSQ của Excel; Assigned = (Mean QC − b)/a  [XL 03 ô AT3–AT8, XL 04 ô AS2–AT7] */
+  function linreg(xs,ys){const n=xs.length;if(n<2)return null;const mx=mean(xs),my=mean(ys);let sxy=0,sxx=0,syy=0;
+    for(let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)**2;syy+=(ys[i]-my)**2}
+    if(!(sxx>0))return null;const slope=sxy/sxx;return{slope,intercept:my-slope*mx,r2:syy>0?sxy*sxy/(sxx*syy):NaN,n}}
+  const assigned=(mQC,reg)=>reg&&reg.slope?(mQC-reg.intercept)/reg.slope:NaN;
+  /* Gợi ý quy trình QC theo Sigma TEa  [TR slide 41, Westgard Six Sigma 2016]. Slide cho mốc 6/5/4/3; chia khoảng giữa các mốc là quy ước của app (cần xác nhận). */
+  const SUG_TEA=[[6,'1-3s','N=2, R=1'],[5,'1-3s/2-2s/R-4s','N=2, R=1'],[4,'1-3s/2-2s/R-4s/4-1s','N=2, R=2'],[3,'1-3s/2-2s/R-4s/4-1s/8x','N=2, R=4']];
+  const suggestTea=s=>{if(!fin(s))return null;for(const [m,rules,nr] of SUG_TEA)if(s>=m)return{rules,nr,min:m};return{rules:'',nr:'',min:null,low:true}};
+  /* Sigma ALS – xác suất phát hiện lỗi (Ped) / loại bỏ sai (Pfr) theo quy trình  [TR slide 29, Pereira 2020]. Chép đúng slide. */
+  const ALS_COLS=[['1-3s/2-2s/R-4s','n=2',0.01],['1-3s','n=2',0],['1-3s','n=1',0]];
+  const ALS_ROWS=[[6,null,'“world-class”',[1.00,0.98,0.85]],[5.5,6,'Cao',[0.99,0.96,0.83]],[4.5,5.5,'Vừa đến cao',[0.82,0.70,0.48]],[3.5,4.5,'Thấp đến vừa',[0.11,0.07,0.04]],[3.0,3.5,'Tối thiểu',[0.14,0.09,0.05]]];
+  const alsRow=s=>fin(s)?ALS_ROWS.findIndex(r=>s>=r[0]&&(r[1]==null||s<r[1])):-1;
+  /* quy trình đơn giản nhất đạt Ped ≥ 0,90 và Pfr ≤ 0,05 (ưu tiên 1-3s n=1 → 1-3s n=2 → 1-3s/2-2s/R-4s n=2) */
+  const suggestAls=s=>{const i=alsRow(s);if(i<0)return null;const p=ALS_ROWS[i][3];for(const c of [2,1,0])if(p[c]>=0.9&&ALS_COLS[c][2]<=0.05)return{rules:ALS_COLS[c][0],nr:ALS_COLS[c][1],ped:p[c],row:i};return{row:i,low:true}};
+  /* Bảng quy đổi DPMO – Sigma  [TR slide 20, Coskun 2016] */
+  const DPMO_TAB=[[3.4,6],[233,5],[6210,4],[66807,3],[308537,2],[697612,1]];
+  /* DPMO theo đợt chạy: runs = [{units, def}] theo thứ tự thời gian; block = số đợt mỗi kỳ (XL 01 dùng 10) */
+  function dpmoBlocks(runs,block=10,opp=1){const out=[];for(let i=0;i<runs.length;i+=block){const g=runs.slice(i,i+block),u=g.reduce((s,x)=>s+(x.units||0),0),d=g.reduce((s,x)=>s+(x.def||0),0),v=dpmo(d,u,opp);out.push({i0:i,i1:i+g.length-1,units:u,def:d,dpmo:v,sigma:sigmaDpmo(v)})}return out}
+  function dpmoTotal(runs,opp=1){const u=runs.reduce((s,x)=>s+(x.units||0),0),d=runs.reduce((s,x)=>s+(x.def||0),0),v=dpmo(d,u,opp);return{units:u,def:d,dpmo:v,sigma:sigmaDpmo(v)}}
+  return{mean,sd,cv,normsinv,dpmo,sigmaDpmo,sigmaTea,als,alsPct,sigmaAls,tae,sdFromCv,pooled,linreg,assigned,suggestTea,SUG_TEA,suggestAls,alsRow,ALS_COLS,ALS_ROWS,DPMO_TAB,dpmoBlocks,dpmoTotal};
+})();
+/* QCID-CALC:END */
 /* Vai trò của máy: admin (quản lý), staff (nhân viên nội kiểm: nội kiểm nhập được, ngoại kiểm chỉ xem), view (chỉ xem), demo (dùng thử) */
 /* ---------- bộ nhớ trên máy (v10.8): dữ liệu lớn lưu IndexedDB, cấu hình nhỏ vẫn ở localStorage ----------
    IndexedDB chứa được hàng trăm MB và ghi chạy nền (không làm khựng màn hình). Lần đầu mở bản mới, dữ liệu cũ trong
@@ -769,9 +842,9 @@ const MODE=(()=>{let setup=false;try{const h=location.hash;let m=h.match(/[#&]va
 const VIEW=MODE==='view',DEMO=MODE==='demo',STAFF=MODE==='staff',LICH=MODE==='lich';
 const LS=DEMO?'iqc.demo.v1':LICH?'iqc.lich.v1':'iqc.v1',GH='iqc.gh';
 const HOME=DEMO||LICH?'demo.html':'index.html';
-const VIEW_OK=new Set(['home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','tdF','eqMail','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
+const VIEW_OK=new Set(['capa','capaPrint','home','menu','pick','pickEqa','openIqc','zone','eqTest','eqProg','eqMac','eqSch','eqCal','eqCmp','eqVal','eqBy','eqFlt','calF','calK','calV','calM','calFo','calExp','calWk','calDay','calGrp','calEv','gsearch','gsCal','toTodo','todoAll','tdF','eqMail','toggleAll','tf','dayNext','dayPrev','dayToday','advice','report','repPrint','repClose','xlsx','csv','eqRpt','eqaPage','data','eqaEdit','editRes','syncNow','appReload','demoReset','demoExit','goHome']);
 /* nhân viên nội kiểm: mọi thao tác xem + thao tác nội kiểm */
-const IQC_W=new Set(['quick','newDevice','editDevice','newTest','editTest','delTest','editParams','newEvent','editEvt','delEvt','editRes','delRes','action']);
+const IQC_W=new Set(['capa','capaR','capaPrint','biasCfg','labLim','lotChg','quick','newDevice','editDevice','newTest','editTest','delTest','editParams','newEvent','editEvt','delEvt','editRes','delRes','action']);
 const canAct=a=>LICH?(a.startsWith('cal')||['menu','appReload','goHome','eqCal','dayNext','dayPrev','dayToday'].includes(a)):VIEW?VIEW_OK.has(a):STAFF?(VIEW_OK.has(a)||IQC_W.has(a)):true;
 const EVT={maint:{n:'Bảo trì / bảo dưỡng',c:'BT',reset:false},calib:{n:'Hiệu chuẩn',c:'HC',reset:true},service:{n:'Sửa chữa / thay linh kiện',c:'SC',reset:true},reagent:{n:'Đổi lô thuốc thử',c:'TT',reset:true},qclot:{n:'Đổi lô vật liệu QC',c:'LQ',reset:true},param:{n:'Thay đổi thông số',c:'TS',reset:false},other:{n:'Sự kiện khác',c:'•',reset:false}};
 const REASONS=['Thường quy','Chạy lại sau khắc phục','Sau bảo trì','Sau hiệu chuẩn','Sau sửa chữa / thay linh kiện','Đổi lô thuốc thử','Đổi lô vật liệu QC'];
@@ -801,6 +874,9 @@ const ADV={
 'Sai kết quả':{n:'Định tính: kết quả QC khác kết quả mong đợi',
  cause:['Nhầm loại chứng hoặc đặt sai vị trí; chứng hết hạn, hỏng hoặc bị nhiễm','Test/que thử/bộ kit hết hạn hoặc bảo quản sai (ẩm, nóng, ánh sáng)','Sai thao tác: thể tích mẫu, thứ tự thêm, thời gian ủ hoặc thời gian đọc','Lô test hoặc lô chứng mới chưa được kiểm tra','Lỗi bộ đọc hoặc thiết bị'],
  act:['Không trả kết quả bệnh nhân của xét nghiệm này cho đến khi QC đạt','Chạy lại với chứng mới và test cùng lô khác; kiểm tra hạn và bảo quản','Kiểm tra lại thời gian ủ/đọc và thao tác theo hướng dẫn của nhà sản xuất','Nếu lặp lại: đổi lô test, kiểm tra thiết bị, liên hệ nhà cung cấp','Xem lại kết quả bệnh nhân đã trả từ lần QC đạt gần nhất']},
+[ASYM_FLAG]:{n:'QC bất đối xứng: kết quả mức âm ≥ UCL (giới hạn NSX)',
+ cause:['Nhiễm chéo (ngoại nhiễm) trên bề mặt thao tác, tủ an toàn sinh học hoặc thiết bị [MOL – điều kiện vận hành]','Vật liệu chứng âm bị nhiễm, rò rỉ, đổi màu hoặc bảo quản sai [MOL/SER – vật liệu QC]','Thuốc thử bất thường, hộp mới, lô mới hoặc hết hạn ổn định [SER/MOL – thuốc thử]','Thiết bị: cặn bẩn trạm rửa, chất thải chưa dọn, cảnh báo lỗi [MOL – thiết bị]'],
+ act:['Không trả kết quả bệnh nhân âm tính/dương tính sát ngưỡng của đợt này cho đến khi QC đạt','Lập phiếu điều tra khắc phục và kiểm tra theo thứ tự: vật liệu QC → điều kiện vận hành/nhiễm → tiền xử lý → thuốc thử → thiết bị → môi trường','Chạy lại chứng âm mới; khử nhiễm khu vực và thiết bị theo SOP','Xem lại kết quả bệnh nhân từ lần QC đạt gần nhất']},
 'step-dev':{n:'Thang đo: kết quả lệch quá số bậc cho phép so với kết quả mong đợi',
  cause:['Que thử/test xuống cấp, hết hạn hoặc bảo quản sai (ẩm, ánh sáng, nhiệt độ)','Vật liệu QC biến chất hoặc nhiễm bẩn','Sai thời gian ủ/đọc, thể tích mẫu hoặc thao tác nhúng que','Bộ đọc cần hiệu chuẩn hoặc vệ sinh; lô mới chưa kiểm tra'],
  act:['Không trả kết quả bệnh nhân của xét nghiệm đó cho đến khi QC đạt','Chạy lại với QC mới và que thử mới (lấy từ hộp khác nếu có)','Kiểm tra hạn, bảo quản, thời gian đọc; bảo trì/hiệu chuẩn bộ đọc theo SOP','Xem lại kết quả bệnh nhân đã trả từ lần QC đạt gần nhất']},
@@ -842,13 +918,14 @@ function evalTest(t){
   return{res,out};
 }
 function evalQuant(t,res,out){
-  const R={...defaultRules,...(t.rules||{})};
+  const R0={...defaultRules,...(t.rules||{})},Rof=r=>r.rs?{...defaultRules,...r.rs}:R0;/* v13.3: kết quả có `rs` dùng bộ quy tắc lúc nhập */
   const groups={},rs=evFor(t).filter(e=>e.reset),ep=r=>rs.filter(e=>e.ts<=r.ts).length;
   res.forEach(r=>{(groups[[r.levelId,r.lot||'',r.mean,r.sd,ep(r)].join('|')]??=[]).push(r)});
   const addF=(r,f,sev)=>{const o=out[r.id];if(!o.flags.includes(f))o.flags.push(f);if(sev==='fail')o.status='fail';else if(o.status!=='fail')o.status='warn'};
   Object.values(groups).forEach(list=>{
     list.forEach((r,i)=>{
-      const z=(r.value-r.mean)/r.sd;
+      if(r.ucl!=null){const o=out[r.id]={z:NaN,flags:[],status:'ok',asym:true};if(!(r.value<r.ucl&&r.value>=(r.lcl??-Infinity))){o.status='fail';o.flags.push(ASYM_FLAG)}return}
+      const z=(r.value-r.mean)/r.sd,R=Rof(r);
       out[r.id]={z,flags:[],status:'ok'};
       if(Math.abs(z)>3&&R.r13)addF(r,'1-3s','fail');
       else if(Math.abs(z)>2&&R.r12)addF(r,'1-2s','warn');
@@ -866,9 +943,9 @@ function evalQuant(t,res,out){
   const byRun={};
   res.forEach(r=>{(byRun[Math.floor(r.ts/6e4)]??={})[r.levelId]=r});
   Object.values(byRun).forEach(m=>{
-    const zs=Object.values(m).map(r=>({r,z:out[r.id].z}));
+    const zs=Object.values(m).map(r=>({r,z:out[r.id].z})).filter(x=>isFinite(x.z));
     if(zs.length<2)return;
-    const hi=zs.reduce((a,b)=>b.z>a.z?b:a),lo=zs.reduce((a,b)=>b.z<a.z?b:a);
+    const hi=zs.reduce((a,b)=>b.z>a.z?b:a),lo=zs.reduce((a,b)=>b.z<a.z?b:a),R=Rof(hi.r);
     if(R.r4s&&hi.z>2&&lo.z<-2){addF(hi.r,'R-4s','fail');addF(lo.r,'R-4s','fail')}
     if(R.r22)[zs.filter(x=>x.z>2),zs.filter(x=>x.z<-2)].forEach(g=>{if(g.length>=2)g.forEach(x=>addF(x.r,'2-2s (liên mức)','fail'))});
   });
@@ -1012,7 +1089,7 @@ function ljChart(level,pts,t){
   segs.forEach((s,si)=>{if(si&&!s.cov)g+=tsMark(bx(si),Tp,H-B,`${fmtDT(pts[s.i0].r.ts)} · Đổi thông số: ${s.text}`)});
   const pc=pendingChange(t,level,pts,segs);
   if(pc)g+=tsMark(XR+tail,Tp,H-B,`Thông số hiện tại đã đổi (${pc}), áp dụng từ kết quả tiếp theo`);
-  pts.forEach((p,i)=>{const z=p.o.z;g+=marker(X(i),Y(p.r.value),p.o.status,`${fmtDT(p.r.ts)} | ${fmt(p.r.value,d)} ${t.unit||''} | z=${fmt(z,2)}${p.o.flags.length?' | '+p.o.flags.join(', '):''}`)});
+  pts.forEach((p,i)=>{const z=p.o.z;g+=marker(X(i),Y(p.r.value),p.o.status,`${fmtDT(p.r.ts)} | ${isLog(t)&&p.r.raw!=null?rawTxt(t,p.r)+' (log '+fmt(p.r.value,3)+')':fmt(p.r.value,d)+' '+(t.unit||'')} | z=${fmt(z,2)}${p.o.flags.length?' | '+p.o.flags.join(', '):''}`)});
   g+=xTicks(pts,X,H-12);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ Levey-Jennings ${esc(level.name)}">${g}</svg>`;
 }
@@ -1038,6 +1115,20 @@ function zChart(t,levelSeries){
   g+=xTicks(keys.map(k=>({r:{ts:k*6e4}})),X,H-12);
   const lg=levelSeries.map((ls,i)=>`<span><i style="background:${PALETTE[i%PALETTE.length]}"></i>${esc(ls.level.name)}</span>`).join('');
   return legend(lg)+`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ z-score nhiều mức">${g}</svg>`;
+}
+/* v13.4: biểu đồ QC bất đối xứng – điểm KQ và ngưỡng UCL/LCL (giới hạn NSX) */
+function asymChart(level,pts,t){
+  const M=MOB(),d=t.dec??2,n=pts.length,W=M?420:840,H=M?220:240,L=M?48:64,R=M?44:56,Tp=16,B=M?32:36;
+  const ucl=pts[n-1].r.ucl??level.nsxUcl,lcl=pts[n-1].r.lcl??level.nsxLcl??0;
+  let lo=Math.min(lcl,...pts.map(p=>p.r.value)),hi=Math.max(ucl*1.25,...pts.map(p=>p.r.value*1.05));if(!(hi>lo))hi=lo+1;
+  const X=i=>n<=1?L+(W-L-R)/2:L+(W-L-R)*i/(n-1),Y=v=>Tp+(H-Tp-B)*(hi-v)/(hi-lo);
+  let g=`<rect x="${L}" y="${Y(ucl)}" width="${W-L-R}" height="${Math.max(0,Y(lcl)-Y(ucl))}" class="band"/>`;
+  [[ucl,'l3','UCL'],[lcl,'l1','LCL']].forEach(([v,c,lb])=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="${c}"/><text x="${L-6}" y="${Y(v)+4}" class="tk" text-anchor="end">${fmt(v,d)}</text><text x="${W-R+6}" y="${Y(v)+4}" class="tk">${lb}</text>`});
+  if(n>1)g+=`<path class="ln" d="${pts.map((p,i)=>(i?'L':'M')+X(i)+' '+Y(p.r.value)).join('')}"/>`;
+  g+=evLines(t,pts.map(p=>p.r.ts),X,Tp,H-B,W-R-4);
+  pts.forEach((p,i)=>{g+=marker(X(i),Y(p.r.value),p.o.status,`${fmtDT(p.r.ts)} | ${fmt(p.r.value,d)} ${t.unit||''} | UCL ${fmt(p.r.ucl,d)}${p.o.flags.length?' | '+p.o.flags.join(', '):''}`)});
+  g+=xTicks(pts,X,H-12);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ QC bất đối xứng ${esc(level.name)}">${g}</svg>`;
 }
 function stepChart(level,pts,t){
   const M=MOB(),sc=t.scale,rows=sc.length,rowH=M?30:34,W=M?420:840,L=M?74:90,R=M?12:20,Tp=12,B=M?30:34,H=Tp+B+rows*rowH;
@@ -1091,7 +1182,7 @@ function renderSide(){
 function spark(t,res,out){
   if(t.type!=='quant'||res.length<2)return'';
   const Y=z=>14-Math.max(-4,Math.min(4,z))*3.2;let p='';
-  t.levels.forEach((l,li)=>{const zs=res.filter(r=>r.levelId===l.id&&out[r.id]).slice(-20).map(r=>out[r.id].z);if(zs.length<2)return;
+  t.levels.forEach((l,li)=>{const zs=res.filter(r=>r.levelId===l.id&&out[r.id]).slice(-20).map(r=>out[r.id].z).filter(isFinite);if(zs.length<2)return;/* v13.5: bỏ mức bất đối xứng (z không có) */
     p+=`<path d="${zs.map((z,i)=>(i?'L':'M')+(i*100/(zs.length-1)).toFixed(1)+' '+Y(z).toFixed(1)).join('')}" style="stroke:${PALETTE[li%PALETTE.length]}" vector-effect="non-scaling-stroke"/>`});
   return p?`<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="${Y(2)}" width="100" height="${Y(-2)-Y(2)}" fill="var(--band)"/><line x1="0" x2="100" y1="14" y2="14" stroke="var(--line2)" vector-effect="non-scaling-stroke"/>${p}</svg>`:'';
 }
@@ -1108,6 +1199,7 @@ function renderOverview(){
   let h=`<div class="ovwrap"><div class="ovhero"><div><div class="crumb">${I('cal')} Hôm nay ${fmtDMY(Date.now())}</div><h2>Tổng quan nội kiểm</h2></div><span class="spacer"></span><button data-act="report">${I('file')} Báo cáo</button></div>
   <div class="kpis"><div class="kpi"><div class="kn">${I('flask')} Xét nghiệm</div><div class="kv">${all.length}</div></div><div class="kpi ok"><div class="kn"><span class="dot ok"></span>Đạt</div><div class="kv">${c('ok')}</div></div><div class="kpi warn"><div class="kn"><span class="dot warn"></span>Cảnh báo</div><div class="kv">${c('warn')}</div></div><div class="kpi fail"><div class="kn"><span class="dot fail"></span>Vi phạm</div><div class="kv">${c('fail')}</div></div><div class="kpi kdue"><div class="kn">${I('clock')} Chưa chạy hôm nay</div><div class="kv">${due}</div></div></div>`;
   const att=all.filter(x=>x.st==='fail'||x.st==='warn').sort((a,b)=>(a.st==='fail'?0:1)-(b.st==='fail'?0:1));
+  {const op=CAPA().filter(c=>c.status==='open'&&T(c.testId));if(op.length)h+=`<div class="ovdev">`+capaListHTML(op,`${I('file')} Phiếu điều tra khắc phục đang mở`)+`</div>`}
   if(att.length)h+=`<div class="ovdev"><h3 style="color:var(--fail)">${I('alert')} Cần xử trí trước (${att.length})</h3><div class="ovgrid">${att.map(ovCard).join('')}</div></div>`;
   S.devices.forEach(d=>{const xs=all.filter(x=>x.t.deviceId===d.id);
     h+=`<div class="ovdev"><h3>${esc(d.name)} <span class="tg">${xs.length}</span>${xs.length?`<button class="sm qbtn" data-act="quick" data-id="${d.id}">${I('zap')} Nhập nhanh QC</button>`:''}</h3>${xs.length?`<div class="ovgrid">${xs.map(ovCard).join('')}</div>`:`<div class="muted" style="font-size:13px">Chưa có xét nghiệm · <button class="sm" data-act="newTest" data-id="${d.id}">${I('plus')} Thêm xét nghiệm</button></div>`}</div>`});
@@ -1121,10 +1213,10 @@ function renderMain(){
   const dev=D(t.deviceId),d=t.dec??2,{res,out}=evalTest(t),st=testStatus(t);
   const tea=t.tea&&t.tea.value>0?`TEa ${t.tea.value}${t.tea.kind==='pct'?'%':' '+esc(t.unit||'')}`:'';
   const hasLog=(S.log||[]).some(l=>l.testId===t.id);
-  const nav=[['s-sum','Nhập & tóm tắt'],...(t.levels.length?[['s-chart','Biểu đồ'],['s-stat','Thống kê']]:[]),['s-tab','Kết quả'],...(hasLog?[['s-log','Nhật ký']]:[])];
+  const nav=[['s-sum','Nhập & tóm tắt'],...(t.levels.length?[['s-chart','Biểu đồ'],['s-stat','Thống kê']]:[]),...(t.type==='quant'&&(t.bias||t.sub==='sero'||t.sub==='mol')?[['s-sig','Sigma & quy trình']]:[]),...(t.sub==='coi'?[['s-als','Sigma ALS']]:[]),...(t.dpmo&&t.dpmo.on?[['s-dpmo','DPMO']]:[]),...(CAPA().some(c=>c.testId===t.id)?[['s-capa','Phiếu khắc phục']]:[]),['s-tab','Kết quả'],...(hasLog?[['s-log','Nhật ký']]:[])];
   let h=`<nav class="snav" aria-label="Các phần của xét nghiệm">${nav.map(([id,l],i)=>`<a href="#${id}" class="${i?'':'on'}">${l}</a>`).join('')}</nav>`;
-  h+=`<div class="card" id="s-sum"><div class="thead"><div class="tt"><div class="crumb">${I('flask')} ${esc(dev?.name||'')}${dev?.location?' · '+esc(dev.location):''}</div><h2>${esc(t.name)} <span class="badge ${st==='none'?'':st}">${STL[st]}</span></h2><div class="meta"><span class="badge">${typeName[t.type]}</span>${t.unit?`<span class="badge">${esc(t.unit)}</span>`:''}${tea?`<span class="badge">${tea}</span>`:''}<span class="badge">${t.levels.length} mức QC</span></div>${eqaMini(t)}</div>
-  <div class="tbar"><button data-act="newEvent" data-id="${t.id}">${I('cal')} Sự kiện</button><button data-act="editParams" data-id="${t.id}">${I('sliders')} Mean/SD/TEa</button><button data-act="editTest" data-id="${t.id}">${I('list')} Khai báo</button><details class="menuwrap"><summary aria-label="Thêm thao tác">${I('more')}<span class="lbm">Thêm</span></summary><div class="dd" role="menu"><button data-act="quick" data-id="${t.deviceId}" role="menuitem">${I('zap')} Nhập nhanh cả máy</button><hr><button data-act="xlsx" data-id="${t.id}" role="menuitem">${I('download')} Xuất Excel</button><button data-act="csv" data-id="${t.id}" role="menuitem">${I('download')} Xuất CSV</button><button data-act="report" role="menuitem">${I('file')} Báo cáo / in PDF</button><hr><button class="danger" data-act="delTest" data-id="${t.id}" role="menuitem">${I('trash')} Xóa xét nghiệm</button></div></details></div></div>${sumHTML(t,res,out)}${entryHTML(t)}</div>`;
+  h+=`<div class="card" id="s-sum"><div class="thead"><div class="tt"><div class="crumb">${I('flask')} ${esc(dev?.name||'')}${dev?.location?' · '+esc(dev.location):''}</div><h2>${esc(t.name)} <span class="badge ${st==='none'?'':st}">${STL[st]}</span></h2><div class="meta"><span class="badge">${typeName[t.type]}</span>${t.sub&&SUBN[t.sub]?`<span class="badge">${SUBN[t.sub]}</span><span class="badge" title="Giới hạn đang dùng">${t.phase==='lab'?'Giới hạn lab · 1-3s':'Giới hạn NSX'}</span>`:''}${t.unit?`<span class="badge">${esc(t.unit)}</span>`:''}${tea?`<span class="badge">${tea}</span>`:''}<span class="badge">${t.levels.length} mức QC</span></div>${eqaMini(t)}</div>
+  <div class="tbar"><button data-act="newEvent" data-id="${t.id}">${I('cal')} Sự kiện</button><button data-act="editParams" data-id="${t.id}">${I('sliders')} Mean/SD/TEa</button>${t.type==='quant'&&t.sub?`<button data-act="labLim" data-id="${t.id}">${I('check')} Giới hạn lab</button>`:''}<button data-act="editTest" data-id="${t.id}">${I('list')} Khai báo</button><details class="menuwrap"><summary aria-label="Thêm thao tác">${I('more')}<span class="lbm">Thêm</span></summary><div class="dd" role="menu"><button data-act="quick" data-id="${t.deviceId}" role="menuitem">${I('zap')} Nhập nhanh cả máy</button>${t.type==='quant'?`<button data-act="lotChg" data-id="${t.id}" role="menuitem">${I('sliders')} Đổi lô QC · SD/CV gộp</button><button data-act="biasCfg" data-id="${t.id}" role="menuitem">${I('sliders')} Sigma · nguồn Bias</button>`:''}<hr><button data-act="xlsx" data-id="${t.id}" role="menuitem">${I('download')} Xuất Excel</button><button data-act="csv" data-id="${t.id}" role="menuitem">${I('download')} Xuất CSV</button><button data-act="report" role="menuitem">${I('file')} Báo cáo / in PDF</button><hr><button class="danger" data-act="delTest" data-id="${t.id}" role="menuitem">${I('trash')} Xóa xét nghiệm</button></div></details></div></div>${sumHTML(t,res,out)}${entryHTML(t)}</div>`;
   if(UI.flash){h+=UI.flash;UI.flash=null}
   else if(res.length){
     const lastTs=res[res.length-1].ts;
@@ -1138,9 +1230,11 @@ function renderMain(){
     const series=t.levels.map(l=>({level:l,pts:lastN(res.filter(r=>r.levelId===l.id&&out[r.id]).map(r=>({r,o:out[r.id]})))}));
     h+=notesHTML(t,series);
     if(t.type==='quant'){
-      if(series.length>=2){const zc=zChart(t,series);if(zc)h+=`<div class="ctitle"><h3>Tất cả các mức (z-score)</h3><small>so sánh các mức trên cùng thang độ lệch chuẩn</small></div>`+zc}
+      const zser=series.filter(ls=>!isAsym(ls.level));
+      if(zser.length>=2){const zc=zChart(t,zser);if(zc)h+=`<div class="ctitle"><h3>Tất cả các mức (z-score)</h3><small>so sánh các mức trên cùng thang độ lệch chuẩn</small></div>`+zc}
       series.forEach(ls=>{
-        h+=`<div class="ctitle"><h3>${esc(ls.level.name)}</h3><small>${ls.level.lot?'lô '+esc(ls.level.lot)+' · ':''}TB ${fmt(ls.level.mean,d)} · SD ${fmt(ls.level.sd,d)} · CV ${fmt(ls.level.sd/ls.level.mean*100,1)}%</small></div>`;
+        if(isAsym(ls.level)){h+=`<div class="ctitle"><h3>${esc(ls.level.name)}</h3><small>${ls.level.lot?'lô '+esc(ls.level.lot)+' · ':''}QC bất đối xứng · Đạt khi ${fmt(ls.level.nsxLcl,d)} ≤ KQ < UCL ${fmt(ls.level.nsxUcl,d)} (giới hạn NSX)</small></div>`+(ls.pts.length?legend()+asymChart(ls.level,ls.pts,t):emptyMsg());return}
+        h+=`<div class="ctitle"><h3>${esc(ls.level.name)}</h3><small>${ls.level.lot?'lô '+esc(ls.level.lot)+' · ':''}TB ${fmt(ls.level.mean,d)} · SD ${fmt(ls.level.sd,d)}${isLog(t)?' (log10)':` · CV ${fmt(ls.level.sd/ls.level.mean*100,1)}%`}${nsxTxt(ls.level,d)?' · '+nsxTxt(ls.level,d):''}</small></div>`;
         h+=ls.pts.length?legend('',true)+ljChart(ls.level,ls.pts,t):emptyMsg();
       });
     }else{
@@ -1150,7 +1244,7 @@ function renderMain(){
       });
     }
     h+='</div>';
-    h+=statsHTML(t,res,out);
+    h+=statsHTML(t,res,out)+sigCardHTML(t,res,out)+alsHTML(t,res,out)+dpmoHTML(t,res,out)+capaListHTML(CAPA().filter(c=>c.testId===t.id),'Phiếu điều tra khắc phục');
   }
   h+=tableHTML(t,res,out)+logHTML(t);
   mn.innerHTML=wrapSvg(h);
@@ -1215,8 +1309,8 @@ function sumHTML(t,res,out){
     const pts=res.filter(r=>r.levelId===l.id&&out[r.id]),last=pts[pts.length-1];
     if(!last)return `<div class="sc none"><div class="sh"><span class="sn">${esc(l.name)}</span></div><div class="ss" style="margin-top:10px">Chưa có kết quả</div></div>`;
     const o=out[last.id],cls=o.status==='ok'?'':o.status;
-    const val=q?`${fmt(last.value,d)} <small>${esc(t.unit||'')}</small>`:esc(last.value);
-    const sub=q?`z = ${fmt(o.z,2)}`:(t.type==='semi'?`lệch ${o.dev>0?'+':''}${o.dev} bậc · mục tiêu ${esc(l.expected)}`:`mục tiêu: ${esc(l.expected)}`);
+    const val=q?(isLog(t)&&last.raw!=null?`${fmt(last.value,3)} <small>log · ${esc(rawTxt(t,last))}</small>`:`${fmt(last.value,d)} <small>${esc(t.unit||'')}</small>`):esc(last.value);
+    const sub=q?(o.asym?`UCL ${fmt(last.ucl,d)} (bất đối xứng)`:`z = ${fmt(o.z,2)}`):(t.type==='semi'?`lệch ${o.dev>0?'+':''}${o.dev} bậc · mục tiêu ${esc(l.expected)}`:`mục tiêu: ${esc(l.expected)}`);
     const stl={ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm'}[o.status];
     const zg=q&&isFinite(o.z)?`<div class="zg" role="img" aria-label="z = ${fmt(o.z,2)}"><b style="left:${Math.max(0,Math.min(100,(o.z+3)/6*100)).toFixed(1)}%"></b></div><div class="zl" aria-hidden="true"><span>−3SD</span><span>TB</span><span>+3SD</span></div>`:'';
     return `<div class="sc ${cls}"><div class="sh"><span class="sn" title="${esc(l.name)}">${esc(l.name)}</span><span class="badge ${o.status}">${stl}</span></div><div class="sv">${val}</div><div class="ss">${sub}${o.flags.length?` · <b style="color:var(--${o.status==='fail'?'fail':'warn'})">${esc(o.flags.join(', '))}</b>`:''}</div>${zg}<div class="ss">${fmtDT(last.ts)} · n=${pts.length}</div>${isCur(t,l,last)?'':'<div class="ss" style="color:var(--ev)">TS: thông số đã đổi, chưa có KQ mới</div>'}</div>`;
@@ -1226,28 +1320,103 @@ function sumHTML(t,res,out){
 function entryHTML(t){
   if(!t.levels.length)return'';
   const d=t.dec??2,dr=defaultReason(t),op=LSX.getItem('iqc.op')||'';
-  const f=t.levels.map(l=>`<label class="fld"><span>${esc(l.name)}${l.lot?` <small class="muted">· lô ${esc(l.lot)}</small>`:''}</span>${t.type==='quant'?`<input name="v_${l.id}" inputmode="decimal" autocomplete="off" placeholder="${esc(t.unit||'giá trị')}" aria-label="${esc(l.name)}" data-m="${l.mean}" data-s="${l.sd}" aria-describedby="lv_${l.id}">`:`<select name="v_${l.id}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}<small>Mục tiêu: ${t.type==='quant'?fmt(l.mean,d)+' ± '+fmt(l.sd,d):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+' bậc)':'')}</small>${t.type==='quant'?`<span class="live" id="lv_${l.id}" aria-live="polite"></span>`:''}</label>`).join('');
-  return `<form id="entryForm" class="entry" data-test="${t.id}" novalidate><h3>${I('edit')} Nhập kết quả QC</h3><div class="row lvrow">${f}</div><div class="row metarow" style="margin-top:12px"><label class="fld"><span>Ngày giờ</span><input type="datetime-local" name="dt" value="${nowLocal()}" required></label><label class="fld"><span>Lý do chạy QC</span><select name="reason">${REASONS.map(x=>`<option ${x===dr?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input name="op" autocomplete="off" value="${esc(op)}"></label><label class="fld" style="flex:2 1 220px"><span>Ghi chú</span><input name="note" autocomplete="off"></label><button class="pri savebtn" type="submit">${I('check')} Lưu kết quả</button></div>${dr!=='Thường quy'?`<div class="muted" style="font-size:12.5px;margin-top:8px">Lý do chạy được gợi ý tự động: <b>${esc(dr)}</b></div>`:''}</form>`;
+  const f=t.levels.map(l=>`<label class="fld"><span>${esc(l.name)}${l.lot?` <small class="muted">· lô ${esc(l.lot)}</small>`:''}</span>${t.type==='quant'?`<input name="v_${l.id}" inputmode="decimal" autocomplete="off" placeholder="${esc((t.unit||'giá trị')+(isLog(t)?' (nồng độ)':''))}" aria-label="${esc(l.name)}" data-m="${l.mean}" data-s="${l.sd}"${isLog(t)?' data-log="1"':''}${isAsym(l)?` data-ucl="${l.nsxUcl}" data-lcl="${l.nsxLcl}"`:''} aria-describedby="lv_${l.id}">`:`<select name="v_${l.id}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}<small>Mục tiêu: ${t.type==='quant'?(isAsym(l)?`< UCL ${fmt(l.nsxUcl,d)} (QC bất đối xứng)`:fmt(l.mean,d)+' ± '+fmt(l.sd,d)+(isLog(t)?' log':'')):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+' bậc)':'')}</small>${t.type==='quant'?`<span class="live" id="lv_${l.id}" aria-live="polite"></span>`:''}</label>`).join('');
+  return `<form id="entryForm" class="entry" data-test="${t.id}" novalidate><h3>${I('edit')} Nhập kết quả QC</h3><div class="row lvrow">${f}</div><div class="row metarow" style="margin-top:12px"><label class="fld"><span>Ngày giờ</span><input type="datetime-local" name="dt" value="${nowLocal()}" required></label><label class="fld"><span>Lý do chạy QC</span><select name="reason">${REASONS.map(x=>`<option ${x===dr?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input name="op" autocomplete="off" value="${esc(op)}"></label>${t.dpmo&&t.dpmo.on?`<label class="fld" style="flex:0 1 150px"><span>Số mẫu BN trong đợt</span><input name="nu" inputmode="numeric" autocomplete="off" placeholder="cho DPMO"></label>`:''}<label class="fld" style="flex:2 1 220px"><span>Ghi chú</span><input name="note" autocomplete="off"></label><button class="pri savebtn" type="submit">${I('check')} Lưu kết quả</button></div>${dr!=='Thường quy'?`<div class="muted" style="font-size:12.5px;margin-top:8px">Lý do chạy được gợi ý tự động: <b>${esc(dr)}</b></div>`:''}</form>`;
 }
 function liveZ(inp){
-  const o=$('#lv_'+inp.name.slice(2)),m=+inp.dataset.m,sd=+inp.dataset.s,v=num(inp.value);
+  const o=$('#lv_'+inp.name.slice(2)),m=+inp.dataset.m,sd=+inp.dataset.s,lg=!!inp.dataset.log,v0=num(inp.value),v=lg?(v0>0?Math.log10(v0):NaN):v0;
   inp.classList.remove('bad','wn');if(!o)return;
+  if(inp.dataset.ucl!=null&&inp.value.trim()!==''&&!isNaN(v)){const u=+inp.dataset.ucl,lo=+inp.dataset.lcl,ok=v<u&&v>=lo;o.className='live '+(ok?'ok':'fail');o.textContent=ok?`< UCL ${u}: đạt`:`≥ UCL ${u}: không đạt`;if(!ok)inp.classList.add('bad');return}
   if(inp.value.trim()===''||isNaN(v)||!(sd>0)){o.textContent=inp.value.trim()&&isNaN(v)?'Không phải số':'';o.className='live'+(inp.value.trim()&&isNaN(v)?' fail':'');return}
   const z=(v-m)/sd,a=Math.abs(z),c=a>3?'fail':a>2?'warn':'ok';
-  o.className='live '+c;o.textContent=`z = ${z>0?'+':''}${z.toFixed(2)} · ${a>5?'rất xa mean, kiểm tra gõ nhầm?':a>3?'ngoài ±3SD':a>2?'ngoài ±2SD':'trong ±2SD'}`;
+  o.className='live '+c;o.textContent=`${lg?'log '+v.toFixed(3)+' · ':''}z = ${z>0?'+':''}${z.toFixed(2)} · ${a>5?'rất xa mean, kiểm tra gõ nhầm?':a>3?'ngoài ±3SD':a>2?'ngoài ±2SD':'trong ±2SD'}`;
   if(c==='fail')inp.classList.add('bad');else if(c==='warn')inp.classList.add('wn');
+}
+/* Sigma TEa cho một mức (v13.1): TEa % → (TEa% − |Bias%|)/CV%; TEa đơn vị → (TEa − |Bias|)/SD. Bias so với TB mục tiêu. */
+function sigTea(t,target,mean,sd){const e=t.tea;if(!e||!(e.value>0)||!(sd>0)||!isFinite(mean)||!isFinite(target))return NaN;
+  return e.kind==='pct'?(target?QC.sigmaTea(e.value,(mean-target)/target*100,sd/mean*100):NaN):QC.sigmaTea(e.value,mean-target,sd)}
+/* gợi ý quy trình QC theo Sigma TEa [Roche QCID 2026, slide 41; Westgard Six Sigma 2016] */
+function sugHTML(t,list){if(!list.length)return'';
+  return `<div class="sug"><b>Gợi ý quy trình QC theo Sigma</b> <small class="muted">(slide 41: Sigma ≥6 · 5 · 4 · 3; khoảng giữa các mốc theo quy ước của app, cần xác nhận)</small><ul>${list.map(([n,s])=>{const g=QC.suggestTea(s);return `<li>${esc(n)}: Sigma ${fmt(s,1)} → ${g&&!g.low?`<b>${g.rules}</b>, ${g.nr}`:'<b style="color:var(--fail)">dưới 3 Sigma</b>: chưa đạt mức tối thiểu, cần cải tiến phương pháp'}</li>`}).join('')}</ul></div>`}
+/* v13.4: Sigma ALS cho định tính có thang đo số [Roche QCID 2026, slide 25, 27, 29; Pereira 2020; Scheurich 2024].
+   Dữ liệu: mọi KQ không vi phạm của lô QC hiện tại (như cột "Dữ liệu tích lũy" của bài tập Excel, sheet 02). */
+function alsData(t,res,out){if(t.type!=='quant'||t.sub!=='coi')return[];const co=t.cutoff;
+  return t.levels.filter(l=>!isAsym(l)).map(l=>{const v=res.filter(r=>r.levelId===l.id&&(r.lot||'')===(l.lot||'')&&out[r.id]&&out[r.id].status!=='fail').map(r=>r.value);
+    const m=QC.mean(v),sd=QC.sd(v),sig=isFinite(co)?QC.sigmaAls(m,co,sd):NaN;return{l,n:v.length,m,sd,co,als:isFinite(co)?QC.als(m,co):NaN,alsP:isFinite(co)?QC.alsPct(m,co):NaN,sig,sug:QC.suggestAls(sig)}})}
+function alsHTML(t,res,out){const D=alsData(t,res,out);if(!D.length)return'';const d=t.dec??2;
+  if(!isFinite(t.cutoff))return `<div class="card" id="s-als"><h2>Sigma ALS</h2><p class="muted">Chưa khai báo cut-off (CO). Vào “Khai báo” để nhập.</p></div>`;
+  const rows=D.map(x=>`<tr><td class="cname">${esc(x.l.name)}</td><td data-l="n">${x.n}</td><td data-l="Mean QC">${fmt(x.m,d)}</td><td data-l="SD">${fmt(x.sd,d+1)}</td><td data-l="CO">${fmt(x.co,d)}</td><td data-l="ALS">${fmt(x.als,d)}</td><td data-l="ALS%">${fmt(x.alsP,1)}%</td><td data-l="Sigma ALS"><b>${fmt(x.sig,2)}</b></td><td data-l="Gợi ý">${x.sug?(x.sug.low?'<span style="color:var(--fail)">không quy trình nào đạt Ped ≥ 90%</span>':`${x.sug.rules} ${x.sug.nr} (Ped ${x.sug.ped.toFixed(2)})`):'–'}</td></tr>`).join('');
+  const hi=new Set(D.map(x=>QC.alsRow(x.sig)));
+  const tab=`<table class="m" style="margin-top:8px;font-size:12.5px"><tr class="hd"><th>Sigma</th><th>Hiệu năng</th>${QC.ALS_COLS.map(c=>`<th>${c[0]} ${c[1]}</th>`).join('')}</tr>${QC.ALS_ROWS.map((r,i)=>`<tr${hi.has(i)?' style="background:var(--okbg,#e8f6ee);font-weight:600"':''}><td>${r[1]==null?'≥ '+r[0]:r[0]+' – '+r[1]}</td><td>${r[2]}</td>${r[3].map((p,c)=>`<td>Ped ${p.toFixed(2)} · Pfr ${QC.ALS_COLS[c][2].toFixed(2)}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<div class="card" id="s-als"><h2>Sigma ALS (mức dương)</h2><div class="scroll"><table class="m stt"><tr class="hd"><th>Mức</th><th>n</th><th>Mean QC</th><th>SD</th><th>CO</th><th>ALS</th><th>ALS%</th><th>Sigma ALS</th><th>Gợi ý quy trình</th></tr>${rows}</table></div>
+  <small class="muted">ALS = Mean QC − CO; ALS% = ALS/Mean QC; Sigma ALS = (Mean QC − CO)/SD. Tính trên mọi kết quả không vi phạm của lô QC hiện tại. Sigma ALS phụ thuộc nồng độ QC, chỉ phản ánh mẫu QC đang dùng, báo cáo kèm Mean và SD [slide 25, 27]. Gợi ý: quy trình đơn giản nhất đạt Ped ≥ 0,90 và Pfr ≤ 0,05 theo bảng [slide 29, Pereira 2020].</small>
+  <details style="margin-top:6px"><summary class="muted" style="font-size:13px">Bảng Ped/Pfr theo Sigma ALS (slide 29)</summary><div class="scroll">${tab}</div><small class="muted">Chép đúng slide; hai dòng 3,5–4,5 và 3,0–3,5 trên slide có Ped không giảm dần, cần xác nhận với tài liệu gốc.</small></details></div>`}
+/* v13.5: DPMO [Roche QCID 2026, slide 21–23; XL 01]. Một đợt QC = các kết quả cùng thời điểm nhập.
+   Đợt bị bác bỏ (có mức 'fail') → mọi mẫu BN của đợt là lỗi. DPMO = lỗi/mẫu × opp × 10⁶; Sigma tra từ DPMO. */
+function dpmoRuns(t,res,out){const m=new Map();res.forEach(r=>{if(r.nu==null)return;let g=m.get(r.ts);if(!g)m.set(r.ts,g={ts:r.ts,units:0,rej:false});g.units=Math.max(g.units,r.nu);if(out[r.id]&&out[r.id].status==='fail')g.rej=true});
+  return [...m.values()].sort((a,b)=>a.ts-b.ts).map(g=>({...g,def:g.rej?g.units:0}))}
+function dpmoCalc(t,res,out){const D=t.dpmo;if(!D||!D.on)return null;const runs=dpmoRuns(t,res,out),opp=D.opp||1;let blocks;
+  if(D.by==='month'){const mm=new Map();runs.forEach(r=>{const d=new Date(r.ts),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');(mm.get(k)||mm.set(k,[]).get(k)).push(r)});blocks=[...mm].map(([k,g])=>({lab:k.split('-').reverse().join('/'),n:g.length,...QC.dpmoTotal(g,opp)}))}
+  else blocks=QC.dpmoBlocks(runs,D.block||10,opp).map(b=>({lab:`Đợt ${b.i0+1}–${b.i1+1}`,n:b.i1-b.i0+1,from:runs[b.i0].ts,to:runs[b.i1].ts,...b}));
+  return{runs,blocks,tot:QC.dpmoTotal(runs,opp),opp,miss:new Set(res.filter(r=>r.nu==null).map(r=>r.ts)).size}}
+function dpmoTable(C,t){const f0=x=>isFinite(x)?Math.round(x).toLocaleString('vi-VN'):'–';
+  return `<div class="scroll"><table class="m"><tr class="hd"><th>${t.dpmo.by==='month'?'Tháng':'Kỳ'}</th><th>Số đợt</th><th>Số mẫu BN</th><th>Mẫu lỗi</th><th>DPMO</th><th title="Sigma thang Motorola, đã gồm dịch 1,5">Sigma (Motorola)</th></tr>${C.blocks.map(b=>`<tr><td>${esc(b.lab)}${b.from?`<br><small class="muted">${fmtD(b.from)} – ${fmtD(b.to)}</small>`:''}</td><td>${b.n}</td><td>${b.units}</td><td>${b.def}</td><td>${f0(b.dpmo)}</td><td><b>${fmt(b.sigma,2)}</b></td></tr>`).join('')}<tr style="font-weight:600"><td>Dài hạn</td><td>${C.runs.length}</td><td>${C.tot.units}</td><td>${C.tot.def}</td><td>${f0(C.tot.dpmo)}</td><td>${fmt(C.tot.sigma,2)}</td></tr></table></div>`}
+function dpmoHTML(t,res,out){const C=dpmoCalc(t,res,out);if(!C)return'';
+  return `<div class="card" id="s-dpmo"><h2>DPMO · Sigma theo tỷ lệ lỗi</h2>${C.runs.length?dpmoTable(C,t):'<p class="muted">Chưa có đợt QC nào ghi “Số mẫu BN trong đợt”.</p>'}
+  <small class="muted">DPMO = số mẫu BN lỗi / tổng số mẫu BN × ${C.opp} cơ hội × 10⁶. Mẫu lỗi = toàn bộ mẫu của đợt QC bị bác bỏ. Sigma tra từ DPMO theo <b>thang Motorola, đã gồm dịch 1,5</b> (DPMO = 0 → 6) [slide 21–23]. Thang này = Sigma-metric + 1,5 [CLSI C24-A3, Phụ lục A2], nên <b>không dùng để tra bảng chọn quy trình QC</b> (slide 41); bảng đó dùng Sigma-metric ở thẻ “Sigma & quy trình”. ${C.miss?`${C.miss} đợt chưa ghi số mẫu BN, không tính.`:''}</small></div>`}
+/* v13.6: Sigma & quy trình QC [Roche QCID 2026, slide 36–45; XL 03, 04].
+   Dữ liệu tích lũy: mọi KQ của lô QC hiện tại (kể cả giai đoạn NSX), loại KQ bị bác bỏ.
+   Nguồn Bias: target = TB mục tiêu hiện tại; zero = 0; peer = TB nhóm so sánh nhập tay; eqa = giá trị ấn định suy từ hồi quy EQA
+   (y = KQ lab, x = giá trị ấn định; Assigned = (Mean QC − b)/a). TEa % → Bias%, CV%; TEa đơn vị → Bias, SD. TAE = |Bias| + 1,65·SD. */
+const BSRC={target:'TB mục tiêu',zero:'Bias = 0',peer:'Nhóm so sánh (peer)',eqa:'Hồi quy ngoại kiểm'};
+function eqaPairs(t){const E=S.eqa;if(!E)return[];const aids=new Set((E.analytes||[]).filter(a=>a.testId===t.id).map(a=>a.id));
+  return (E.results||[]).filter(r=>(r.testId===t.id||aids.has(r.aid))&&isFinite(r.value)&&r.value!==null&&isFinite(r.target)&&r.target!==null).map(r=>({x:+r.target,y:+r.value}))}
+function sigData(t,res,out){if(t.type!=='quant')return null;const B=t.bias||{src:t.sub==='mol'?'zero':'target'},pct=(t.tea?.kind||'pct')==='pct',tea=num(t.tea?.value);
+  const reg=B.src==='eqa'&&(B.pairs||[]).length>=2?QC.linreg(B.pairs.map(p=>p.x),B.pairs.map(p=>p.y)):null;
+  const L=t.levels.filter(l=>!isAsym(l)).map(l=>{const v=res.filter(r=>r.levelId===l.id&&(r.lot||'')===(l.lot||'')&&out[r.id]&&out[r.id].status!=='fail').map(r=>r.value);
+    const n=v.length,m=QC.mean(v),sd=QC.sd(v),cv=sd/m*100,xin=num(B.xin?.[l.id]),mx=isFinite(xin)?xin:m;
+    const ref=B.src==='zero'?m:B.src==='peer'?num(B.peer?.[l.id]):B.src==='eqa'?QC.assigned(mx,reg):l.mean;
+    const bias=m-ref,biasP=ref?bias/ref*100:NaN,sig=pct?QC.sigmaTea(tea,biasP,cv):QC.sigmaTea(tea,bias,sd);
+    const tae=pct?QC.tae(biasP,cv):QC.tae(bias,sd);return{l,n,m,sd,cv,ref,bias,biasP,sig,tae,sug:QC.suggestTea(sig),xin:isFinite(xin)?xin:null}});
+  return{B,pct,tea,reg,L}}
+function sigCardHTML(t,res,out){if(t.type!=='quant'||!(t.bias||t.sub==='sero'||t.sub==='mol'))return'';const D=sigData(t,res,out);if(!D||!D.L.length)return'';const d=Math.max(t.dec??2,isLog(t)?3:0);
+  const u=D.pct?'%':'',rows=D.L.map(x=>`<tr><td class="cname">${esc(x.l.name)}</td><td data-l="n">${x.n}</td><td data-l="Mean QC">${fmt(x.m,d)}</td><td data-l="SD">${fmt(x.sd,d+1)}</td>${D.pct?`<td data-l="CV%">${fmt(x.cv,2)}%</td>`:''}<td data-l="Giá trị tham chiếu">${D.B.src==='zero'?'–':fmt(x.ref,d)}</td><td data-l="Bias">${D.pct?fmt(Math.abs(x.biasP),2)+'%':fmt(Math.abs(x.bias),d+1)}</td><td data-l="TAE">${fmt(x.tae,2)}${u}${isFinite(x.tae)&&isFinite(D.tea)?(x.tae<=D.tea?' <small class="ok">≤ TEa</small>':' <small style="color:var(--fail)">> TEa</small>'):''}</td><td data-l="Sigma"><b>${fmt(x.sig,2)}</b></td><td data-l="Gợi ý">${x.sug?(x.sug.low?'<span style="color:var(--fail)">Sigma < 3</span>':`${x.sug.rules} ${x.sug.nr}`):'–'}</td></tr>`).join('');
+  const regTxt=D.B.src==='eqa'?(D.reg?`Hồi quy ${D.B.pairs.length} cặp EQA: y = ${D.reg.slope.toFixed(4)}·x ${D.reg.intercept<0?'−':'+'} ${Math.abs(D.reg.intercept).toFixed(4)}, R² = ${D.reg.r2.toFixed(4)}. Giá trị ấn định = (Mean QC − b)/a. <span style="color:var(--warn)">Bias từ EQA phụ thuộc tính giao hoán (commutability) của mẫu EQA [C24-A3 §6.3.2].</span>`:'<span style="color:var(--fail)">Cần ≥ 2 cặp EQA để hồi quy.</span>'):'';
+  return `<div class="card" id="s-sig"><h2>Sigma & quy trình QC <button class="sm" data-act="biasCfg" data-id="${t.id}" style="float:right">${I('sliders')} Nguồn Bias</button></h2>
+  <p class="muted" style="margin:0 0 8px;font-size:13px">Nguồn Bias: <b>${BSRC[D.B.src]}</b> · TEa ${isFinite(D.tea)?fmt(D.tea,D.pct?1:d)+(D.pct?'%':' '+(isLog(t)?'log10':esc(t.unit||''))):'<span style="color:var(--fail)">chưa khai báo</span>'}. ${regTxt}</p>
+  <div class="scroll"><table class="m stt"><tr class="hd"><th>Mức</th><th>n</th><th>Mean QC</th><th>SD</th>${D.pct?'<th>CV%</th>':''}<th>Tham chiếu</th><th>|Bias|</th><th>TAE</th><th>Sigma</th><th>Gợi ý quy trình</th></tr>${rows}</table></div>
+  <small class="muted">Dữ liệu tích lũy của lô QC hiện tại, loại kết quả bị bác bỏ. Sigma = (TEa − |Bias|)/${D.pct?'CV':'SD'}; TAE = |Bias| + 1,65·${D.pct?'CV':'SD'} [slide 36–42]. Gợi ý theo slide 41 (≥6: 1-3s N2R1; ≥5: 1-3s/2-2s/R-4s N2R1; ≥4: thêm 4-1s N2R2; ≥3: thêm 8x N2R4). Khoảng giữa các mốc theo quy ước của app, cần xác nhận.</small></div>`}
+function biasCfg(id){const t=T(id),B=structuredClone(t.bias||{src:t.sub==='mol'?'zero':'target'}),lv=t.levels.filter(l=>!isAsym(l)),d=Math.max(t.dec??2,isLog(t)?3:0);
+  const fromEqa=eqaPairs(t),pairsTxt=(B.pairs||[]).map(p=>p.x+' ; '+p.y).join('\n');
+  modal('Nguồn Bias cho Sigma · '+t.name,`<label class="fld"><span>Nguồn Bias</span><select id="bsrc">${Object.entries(BSRC).map(([k,v])=>`<option value="${k}" ${k===B.src?'selected':''}>${v}</option>`).join('')}</select></label>
+  <div id="bpeer" style="margin-top:10px"><p class="muted" style="margin:0 0 4px;font-size:13px">TB nhóm so sánh (peer) của từng mức${isLog(t)?' (log10)':''}</p><div class="row">${lv.map(l=>`<label class="fld"><span>${esc(l.name)}</span><input id="bp_${l.id}" inputmode="decimal" value="${esc(B.peer?.[l.id]??'')}"></label>`).join('')}</div></div>
+  <div id="beqa" style="margin-top:10px"><p style="margin:0 0 8px;font-size:12.5px;color:var(--warn)">Lưu ý [CLSI C24-A3 §6.3.2]: mẫu ngoại kiểm (EQA/PT) thường có vấn đề <b>tính giao hoán (commutability)</b> với mẫu bệnh nhân, nên Bias ước tính từ EQA có thể không phản ánh Bias thật trên mẫu bệnh nhân. Nên dùng nhiều đợt EQA theo thời gian; nếu không chắc, cân nhắc Bias = 0 hoặc Bias so với nhóm so sánh (peer).</p><p class="muted" style="margin:0 0 4px;font-size:13px">Các cặp ngoại kiểm, mỗi dòng “giá trị ấn định ; kết quả lab”${isLog(t)?' (đơn vị log10)':''} [slide 43–45]</p>
+  <textarea id="bpairs" rows="5" placeholder="4.521 ; 4.58">${esc(pairsTxt)}</textarea>
+  ${fromEqa.length?`<button class="sm" type="button" id="bfill" style="margin-top:6px">${I('download')} Lấy ${fromEqa.length} cặp từ Ngoại kiểm đã liên kết</button>${isLog(t)?' <small class="muted">Giá trị lấy về theo đơn vị đã nhập ở Ngoại kiểm; xét nghiệm log10 cần kiểm tra lại.</small>':''}`:'<small class="muted">Chưa có kết quả ngoại kiểm liên kết với xét nghiệm này.</small>'}
+  <p class="muted" style="margin:8px 0 4px;font-size:13px">Giá trị QC đưa vào phương trình (để trống = Mean QC tích lũy)</p><div class="row">${lv.map(l=>`<label class="fld"><span>${esc(l.name)}</span><input id="bx_${l.id}" inputmode="decimal" value="${esc(B.xin?.[l.id]??'')}"></label>`).join('')}</div></div>`,()=>{
+    const src=$('#bsrc').value,nb={src};
+    if(src==='peer'){nb.peer={};for(const l of lv){const v=num($('#bp_'+l.id).value);if(isNaN(v))return merr(`Nhập TB peer cho ${l.name}`);nb.peer[l.id]=v}}
+    if(src==='eqa'){const pr=[];for(const ln of $('#bpairs').value.split('\n').map(x=>x.trim()).filter(Boolean)){const p=ln.split(/[;\t]|\s{2,}/).map(x=>num(x));if(p.length<2||isNaN(p[0])||isNaN(p[1]))return merr('Dòng không hợp lệ: '+ln);pr.push({x:p[0],y:p[1]})}
+      if(pr.length<2)return merr('Cần ít nhất 2 cặp ngoại kiểm');nb.pairs=pr;const xi={};lv.forEach(l=>{const v=num($('#bx_'+l.id).value);if(!isNaN(v))xi[l.id]=v});if(Object.keys(xi).length)nb.xin=xi}
+    t.bias=nb;addLog(t,'Đặt nguồn Bias cho Sigma: '+BSRC[src]+(src==='eqa'?` (${nb.pairs.length} cặp EQA)`:''));save();render();toast('Đã cập nhật nguồn Bias');
+  });
+  const sh=()=>{const v=$('#bsrc').value;$('#bpeer').style.display=v==='peer'?'':'none';$('#beqa').style.display=v==='eqa'?'':'none'};$('#bsrc').onchange=sh;sh();
+  const bf=$('#bfill');if(bf)bf.onclick=()=>{$('#bpairs').value=fromEqa.map(p=>p.x+' ; '+p.y).join('\n')};
 }
 function statsHTML(t,res,out){
   if(t.type==='quant'){
-    const d=t.dec??2;let rows='';
+    const d=t.dec??2;let rows='';const sugs=[];
     t.levels.forEach(l=>{
       const v=res.filter(r=>isCur(t,l,r)).map(r=>r.value),n=v.length;
-      if(!n){rows+=`<tr><td class="cname">${esc(l.name)}</td><td data-l="n">0</td><td colspan="6" class="muted">—</td></tr>`;return}
+      if(isAsym(l)){const nf=res.filter(r=>isCur(t,l,r)&&out[r.id]?.status==='fail').length;rows+=`<tr><td class="cname">${esc(l.name)}</td><td data-l="n">${n}</td><td colspan="6" class="muted">QC bất đối xứng: < UCL ${fmt(l.nsxUcl,d)} · ${n?`${n-nf}/${n} đạt (${fmt((n-nf)/n*100,1)}%)`:'chưa có kết quả'}</td></tr>`;return}
+      const provB=l.prov?`<br><small style="color:var(--warn)" title="Mean/SD lô mới đặt khi mới có ${l.prov.days} ngày dữ liệu (C24-A3 §8.6.3). Tính lại khi đủ 20 ngày.">Mean/SD tạm thời</small>`:'';
+      if(!n){rows+=`<tr><td class="cname">${esc(l.name)}${provB}</td><td data-l="n">0</td><td colspan="6" class="muted">—</td></tr>`;return}
       const mean=v.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/(n-1)):NaN,cv=sd/mean*100,bias=(mean-l.mean)/l.mean*100;
-      const sig=t.tea&&t.tea.kind==='pct'&&t.tea.value>0&&n>1?(t.tea.value-Math.abs(bias))/cv:NaN;
-      rows+=`<tr><td class="cname">${esc(l.name)}</td><td data-l="n">${n}</td><td data-l="TB mục tiêu">${fmt(l.mean,d)}</td><td data-l="TB thực tế">${fmt(mean,d)}</td><td data-l="SD thực tế">${fmt(sd,d)}</td><td data-l="CV%">${fmt(cv,1)}%</td><td data-l="Bias%">${fmt(bias,1)}%</td><td data-l="Sigma">${fmt(sig,1)}</td></tr>`;
+      const sig=n>1?sigTea(t,l.mean,mean,sd):NaN;
+      rows+=`<tr><td class="cname">${esc(l.name)}${provB}</td><td data-l="n">${n}</td><td data-l="TB mục tiêu">${fmt(l.mean,d)}</td><td data-l="TB thực tế">${fmt(mean,d)}</td><td data-l="SD thực tế">${fmt(sd,d)}</td><td data-l="CV%">${fmt(cv,1)}%</td><td data-l="Bias%">${fmt(bias,1)}%</td><td data-l="Sigma">${fmt(sig,1)}</td></tr>`;
+      if(isFinite(sig))sugs.push([l.name,sig]);
     });
-    return `<div class="card" id="s-stat"><h2>Thống kê (lô hiện tại)</h2><div class="scroll"><table class="m stt"><tr class="hd"><th>Mức</th><th>n</th><th>TB mục tiêu</th><th>TB thực tế</th><th>SD thực tế</th><th>CV%</th><th>Bias%</th><th>Sigma</th></tr>${rows}</table></div><small class="muted">Sigma = (TEa% − |Bias%|) / CV%, chỉ tính khi TEa khai báo theo %.</small></div>`;
+    return `<div class="card" id="s-stat"><h2>Thống kê (lô hiện tại)</h2><div class="scroll"><table class="m stt"><tr class="hd"><th>Mức</th><th>n</th><th>TB mục tiêu</th><th>TB thực tế</th><th>SD thực tế</th><th>CV%</th><th>Bias%</th><th>Sigma</th></tr>${rows}</table></div><small class="muted">Sigma = (TEa% − |Bias%|) / CV% khi TEa theo %; = (TEa − |Bias|) / SD khi TEa theo đơn vị [Roche QCID 2026, slide 40]. Bias so với TB mục tiêu.</small>${sugHTML(t,sugs)}</div>`;
   }
   let rows='';
   t.levels.forEach(l=>{
@@ -1269,11 +1438,11 @@ function tableHTML(t,res,out){
     if(it.k==='e'){const e=it.e,ev=EVT[e.type];
       return `<tr class="evrow"><td class="ctime">${fmtDT(e.ts)}</td><td colspan="5" class="ctxt"><b>${ev.c}</b> <b>${esc(ev.n)}</b>${e.testId?'':' <small class="muted">(toàn thiết bị)</small>'}${e.note?' — '+esc(e.note):''}${e.op?` <small class="muted">· ${esc(e.op)}</small>`:''}${e.reset?' <small class="muted">· bắt đầu chuỗi quy tắc mới</small>':''}</td><td class="cact"><button class="sm" data-act="editEvt" data-id="${e.id}" title="Sửa sự kiện" aria-label="Sửa sự kiện">${I('edit')}</button><button class="sm danger" data-act="delEvt" data-id="${e.id}" title="Xóa sự kiện" aria-label="Xóa sự kiện">${I('trash')}</button></td></tr>`}
     const r=it.r,o=out[r.id]||{flags:[],status:'ok'};
-    const dv=t.type==='quant'?`${fmt(r.value,d)} <small class="muted">z ${fmt(o.z,2)}</small>`:`${esc(r.value)} <small class="muted">${t.type==='semi'?'lệch '+(o.dev>0?'+':'')+o.dev:''}</small>`;
+    const dv=t.type==='quant'?`${isLog(t)&&r.raw!=null?`${esc(rawTxt(t,r))}<br><small class="muted">log ${fmt(r.value,3)} · </small>`:fmt(r.value,d)+' '}<small class="muted">${o.asym?'UCL '+fmt(r.ucl,d):'z '+fmt(o.z,2)}</small>`:`${esc(r.value)} <small class="muted">${t.type==='semi'?'lệch '+(o.dev>0?'+':'')+o.dev:''}</small>`;
     const stl={ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm'}[o.status];
     const rb=r.reason&&r.reason!=='Thường quy'?`<br><span class="badge">${esc(r.reason)}</span>`:'';
     const fl=o.flags.join(', ');
-    return `<tr class="rr ${o.status}"><td class="ctime">${fmtDT(r.ts)}${rb}</td><td class="clv">${esc(r.levelName)}${r.lot?`<br><small class="muted">lô ${esc(r.lot)}</small>`:''}</td><td class="cval">${dv}</td><td class="cst"><span class="badge ${o.status}">${stl}</span><span class="fl"> ${esc(fl)}</span></td><td class="cop">${esc(r.op||'')}</td><td class="cnote">${esc(r.note||'')}${r.action?`<br><small><b>Khắc phục:</b> ${esc(r.action)}</small>`:''}</td><td class="cact">${o.status!=='ok'?`<button class="sm hl" data-act="advice" data-id="${r.id}" title="Gợi ý nguyên nhân & xử trí" aria-label="Gợi ý nguyên nhân và xử trí">${I('bulb')}</button><button class="sm ${r.action?'':'hl'}" data-act="action" data-id="${r.id}" title="${r.action?'Sửa':'Ghi'} hành động khắc phục" aria-label="Hành động khắc phục">${I('flag')}</button>`:''}<button class="sm" data-act="editRes" data-id="${r.id}" title="Sửa kết quả" aria-label="Sửa kết quả">${I('edit')}</button><button class="sm danger" data-act="delRes" data-id="${r.id}" title="Xóa kết quả" aria-label="Xóa kết quả">${I('trash')}</button></td><td class="cfl">${esc(fl)}</td></tr>`}).join('');
+    return `<tr class="rr ${o.status}"><td class="ctime">${fmtDT(r.ts)}${rb}</td><td class="clv">${esc(r.levelName)}${r.lot?`<br><small class="muted">lô ${esc(r.lot)}</small>`:''}</td><td class="cval">${dv}</td><td class="cst"><span class="badge ${o.status}">${stl}</span><span class="fl"> ${esc(fl)}</span></td><td class="cop">${esc(r.op||'')}</td><td class="cnote">${esc(r.note||'')}${r.action?`<br><small><b>Khắc phục:</b> ${esc(r.action)}</small>`:''}</td><td class="cact">${o.status!=='ok'?`<button class="sm hl" data-act="advice" data-id="${r.id}" title="Gợi ý nguyên nhân & xử trí" aria-label="Gợi ý nguyên nhân và xử trí">${I('bulb')}</button>${o.status==='fail'?(()=>{const cp=capaOf(r.id);return `<button class="sm${cp&&cp.status==='open'?' hl':''}" data-act="${cp?'capa':'capaR'}" data-id="${cp?cp.id:r.id}" title="${cp?'Phiếu điều tra ('+(cp.status==='open'?'đang mở':'đã đóng')+')':'Lập phiếu điều tra & khắc phục'}" aria-label="Phiếu điều tra khắc phục">${I('file')}</button>`})():''}<button class="sm ${r.action?'':'hl'}" data-act="action" data-id="${r.id}" title="${r.action?'Sửa':'Ghi'} hành động khắc phục" aria-label="Hành động khắc phục">${I('flag')}</button>`:''}<button class="sm" data-act="editRes" data-id="${r.id}" title="Sửa kết quả" aria-label="Sửa kết quả">${I('edit')}</button><button class="sm danger" data-act="delRes" data-id="${r.id}" title="Xóa kết quả" aria-label="Xóa kết quả">${I('trash')}</button></td><td class="cfl">${esc(fl)}</td></tr>`}).join('');
   return `<div class="card" id="s-tab"><h2>Kết quả và sự kiện thiết bị (${items.filter(i=>i.k==='r').length} kết quả${vr?' · '+esc(vr.label):''})</h2>${seg}${items.length?`<div class="scroll"><table class="m rt"><tr class="hd"><th>Thời gian</th><th>Mức</th><th>Kết quả</th><th>Đánh giá</th><th>Người TH</th><th>Ghi chú</th><th></th></tr>${rows}</table></div>${items.length>40?`<p><button class="sm" data-act="toggleAll">${UI.showAll?'Thu gọn':'Xem tất cả'}</button></p>`:''}`:`<div class="muted" style="padding:12px 0">${tf==='all'?'Chưa có dữ liệu.':'Không có mục nào phù hợp bộ lọc.'}</div>`}</div>`;
 }
 
@@ -1292,10 +1461,12 @@ async function addRun(fd,form){
   for(const l of t.levels){
     const raw=fd.get('v_'+l.id);if(raw==null||String(raw).trim()==='')continue;
     let value=raw;
-    if(t.type==='quant'){value=num(raw);if(isNaN(value)){toast(`Giá trị “${raw}” của ${l.name} không hợp lệ`);return}if(l.sd>0&&Math.abs((value-l.mean)/l.sd)>5)ext.push(`${l.name}: ${value} (z=${fmt((value-l.mean)/l.sd,1)})`)}
-    added.push({id:uid(),testId:t.id,levelId:l.id,levelName:l.name,run,ts,value,lot:l.lot||'',mean:t.type==='quant'?l.mean:undefined,sd:t.type==='quant'?l.sd:undefined,expected:t.type!=='quant'?l.expected:undefined,tol:t.type!=='quant'?(l.tol||0):undefined,op:fd.get('op')||'',reason:fd.get('reason')||'Thường quy',note:fd.get('note')||'',action:''});
+    let rawv;
+    if(t.type==='quant'){const iv=inVal(t,raw);if(iv.err){toast(`Giá trị “${raw}” của ${l.name}: ${iv.err}`);return}value=iv.value;rawv=iv.raw;if(l.sd>0&&Math.abs((value-l.mean)/l.sd)>5)ext.push(`${l.name}: ${raw} (z=${fmt((value-l.mean)/l.sd,1)})`)}
+    added.push({id:uid(),testId:t.id,levelId:l.id,levelName:l.name,run,ts,value,...(rawv!=null?{raw:rawv}:{}),...rsOf(t),...asymOf(l),lot:l.lot||'',mean:t.type==='quant'?l.mean:undefined,sd:t.type==='quant'?l.sd:undefined,expected:t.type!=='quant'?l.expected:undefined,tol:t.type!=='quant'?(l.tol||0):undefined,op:fd.get('op')||'',reason:fd.get('reason')||'Thường quy',note:fd.get('note')||'',action:''});
   }
   if(!added.length){toast('Chưa nhập kết quả nào');return}
+  {const nuS=String(fd.get('nu')??'').trim();if(nuS){const nu=Number(nuS.replace(',','.'));if(!(nu>=0)||!Number.isInteger(nu)){toast('Số mẫu BN trong đợt phải là số nguyên ≥ 0');return}added.forEach(r=>r.nu=nu)}}
   if(ext.length&&!await ask(`Giá trị rất xa mean (>5SD):\n${ext.join('\n')}\n\nCó thể gõ nhầm số, dấu thập phân hoặc đơn vị. Vẫn lưu?`,{ok:'Vẫn lưu'}))return;
   const dup=added.filter(a=>S.results.some(r=>r.testId===a.testId&&r.levelId===a.levelId&&Math.floor(r.ts/6e4)===Math.floor(a.ts/6e4)));
   if(dup.length&&!await ask(`Đã có kết quả của ${dup.map(a=>a.levelName).join(', ')} lúc ${fmtDT(ts)}.\nLưu thêm một kết quả trùng thời điểm?`,{ok:'Vẫn lưu'}))return;
@@ -1304,7 +1475,7 @@ async function addRun(fd,form){
   const {out}=evalTest(t),ids=new Set(added.map(r=>r.id));
   const flagged=added.filter(r=>out[r.id].flags.length);
   const fl=flagged.some(r=>out[r.id].status==='fail');
-  UI.flash=flagged.length?alertBox(fl?'fail':'','alert',`<b>Vừa lưu — cần chú ý:</b> ${flagged.map(r=>`${esc(r.levelName)}: ${esc(out[r.id].flags.join(', '))}`).join(' · ')}<br>${adviceBtn(flagged.flatMap(r=>out[r.id].flags))} <button class="sm" data-act="action" data-id="${flagged[0].id}">${I('flag')} Ghi hành động khắc phục</button>`):alertBox('okk','check',`<b>Đã lưu ${added.length} kết quả — tất cả đạt.</b>`);
+  UI.flash=flagged.length?alertBox(fl?'fail':'','alert',`<b>Vừa lưu — cần chú ý:</b> ${flagged.map(r=>`${esc(r.levelName)}: ${esc(out[r.id].flags.join(', '))}`).join(' · ')}<br>${adviceBtn(flagged.flatMap(r=>out[r.id].flags))} ${fl?`<button class="sm" data-act="capaR" data-id="${flagged.find(r=>out[r.id].status==='fail').id}">${I('file')} Lập phiếu điều tra</button> `:''}<button class="sm" data-act="action" data-id="${flagged[0].id}">${I('flag')} Ghi hành động khắc phục</button>`):alertBox('okk','check',`<b>Đã lưu ${added.length} kết quả — tất cả đạt.</b>`);
   toast(flagged.length?(fl?'Đã lưu · có vi phạm':'Đã lưu · có cảnh báo'):'Đã lưu · tất cả đạt');
   render();
 }
@@ -1351,23 +1522,35 @@ function editTest(id,deviceId){
   const dz=l=>hasRes&&S.results.some(r=>r.testId===id&&r.levelId===l.id)?'disabled':'';
   const readForm=()=>{
     const fr=$('#fr');if(fr)chgReason=fr.value;
-    t.deviceId=$('#fd').value;t.name=$('#fn').value;t.type=$('#ft').value;
-    if(t.type==='quant'){t.unit=$('#fu').value;t.dec=parseInt($('#fdec').value)||0;t.tea={kind:$('#fk').value,value:$('#fv').value};
+    t.deviceId=$('#fd').value;t.name=$('#fn').value;const tv=$('#ft').value;t.type=tv==='coi'?'quant':tv;
+    /* v13.5 sửa lỗi có từ v12.3: khi đổi Loại, form còn là ô của loại cũ → đọc theo ô đang có trên form */
+    if(t.type==='quant'&&$('#fu')){t.unit=$('#fu').value;t.dec=parseInt($('#fdec').value)||0;t.tea={kind:$('#fk').value,value:$('#fv').value};
+      const fsb=$('#fsub');if(fsb)t.sub=fsb.value||'';if(tv==='coi')t.sub='coi';else if(t.sub==='coi')t.sub='';const fco=$('#fco');if(fco)t.cutoff=fco.value;const flg=$('#flog');t.log10=t.sub==='mol'?(flg?flg.checked:!!t.log10):false;
       t.rules={};Object.keys(defaultRules).forEach(k=>t.rules[k]=$('#r_'+k).checked)}
-    else{t.scale=$('#fs').value.split(',').map(s=>s.trim()).filter(Boolean);t.scale=[...new Set(t.scale)]}
+    else if($('#fs')){t.scale=$('#fs').value.split(',').map(s=>s.trim()).filter(Boolean);t.scale=[...new Set(t.scale)]}
+    if($('#fdp'))t.dpmo={on:$('#fdp').checked,opp:$('#fdo').value,by:$('#fdb').value,block:$('#fdn').value};
     t.levels.forEach((l,i)=>{l.name=$('#ln'+i).value;l.lot=$('#ll'+i).value;
-      if(t.type==='quant'){l.mean=$('#lm'+i).value;l.sd=$('#lsd'+i).value}
-      else{l.expected=$('#le'+i).value;if(t.type==='semi')l.tol=$('#lt'+i).value}});
+      if(t.type==='quant'&&$('#lm'+i)){l.mean=$('#lm'+i).value;l.sd=$('#lsd'+i).value;const a=$('#lnl'+i),b=$('#lnu'+i);if(a&&b){l.nsxLcl=a.value;l.nsxUcl=b.value}const tr=$('#ltr'+i);if(tr)l.track=tr.value}
+      else if(t.type!=='quant'&&$('#le'+i)){l.expected=$('#le'+i).value;if(t.type==='semi'&&$('#lt'+i))l.tol=$('#lt'+i).value}});
   };
   const draw=()=>{
-    const q=t.type==='quant';
-    const lv=t.levels.map((l,i)=>`<tr><td><input id="ln${i}" value="${esc(l.name)}"></td><td><input id="ll${i}" value="${esc(l.lot)}" placeholder="tuỳ chọn" ${dz(l)}></td>${q?`<td><input id="lm${i}" inputmode="decimal" value="${esc(l.mean)}" ${dz(l)}></td><td><input id="lsd${i}" inputmode="decimal" value="${esc(l.sd)}" ${dz(l)}></td>`:`<td><select id="le${i}" ${dz(l)}>${t.scale.map(s=>`<option ${s===l.expected?'selected':''}>${esc(s)}</option>`).join('')}</select></td>${t.type==='semi'?`<td><input id="lt${i}" inputmode="numeric" value="${esc(l.tol??0)}" style="width:70px" ${dz(l)}></td>`:''}`}<td><button class="sm danger" data-del="${i}" type="button" aria-label="Xóa mức">${I('x')}</button></td></tr>`).join('');
-    $('#mb').innerHTML=`<div class="row"><label class="fld"><span>Thiết bị *</span><select id="fd">${S.devices.map(d=>`<option value="${d.id}" ${d.id===t.deviceId?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label class="fld" style="flex:2 1 220px"><span>Tên xét nghiệm *</span><input id="fn" value="${esc(t.name)}"></label><label class="fld"><span>Loại</span><select id="ft" ${hasRes?'disabled':''}>${Object.entries(typeName).map(([k,v])=>`<option value="${k}" ${k===t.type?'selected':''}>${v}</option>`).join('')}</select></label></div>
+    const q=t.type==='quant',coi=q&&t.sub==='coi',nsx=q&&(t.sub==='mol'||coi),ev=v=>esc(v??'');
+    const lv=t.levels.map((l,i)=>`<tr><td><input id="ln${i}" value="${esc(l.name)}"></td><td><input id="ll${i}" value="${esc(l.lot)}" placeholder="tuỳ chọn" ${dz(l)}></td>${q?`<td><input id="lm${i}" inputmode="decimal" value="${coi&&l.track==='asym'?'':esc(l.mean)}" ${coi&&l.track==='asym'?'disabled placeholder="–"':dz(l)}></td><td><input id="lsd${i}" inputmode="decimal" value="${coi&&l.track==='asym'?'':esc(l.sd)}" ${coi&&l.track==='asym'?'disabled placeholder="–"':dz(l)}></td>${coi?`<td><select id="ltr${i}" ${dz(l)}><option value="sym">Đối xứng (L-J)</option><option value="asym" ${l.track==='asym'?'selected':''}>Bất đối xứng (< UCL)</option></select></td>`:''}${nsx?(coi&&l.track!=='asym'?'<td class="muted">–</td><td class="muted">–</td>':`<td><input id="lnl${i}" inputmode="decimal" value="${ev(l.nsxLcl)}" style="width:80px" ${dz(l)}></td><td><input id="lnu${i}" inputmode="decimal" value="${ev(l.nsxUcl)}" style="width:80px" ${dz(l)}></td>`):''}`:`<td><select id="le${i}" ${dz(l)}>${t.scale.map(s=>`<option ${s===l.expected?'selected':''}>${esc(s)}</option>`).join('')}</select></td>${t.type==='semi'?`<td><input id="lt${i}" inputmode="numeric" value="${esc(l.tol??0)}" style="width:70px" ${dz(l)}></td>`:''}`}<td><button class="sm danger" data-del="${i}" type="button" aria-label="Xóa mức">${I('x')}</button></td></tr>`).join('');
+    $('#mb').innerHTML=`<div class="row"><label class="fld"><span>Thiết bị *</span><select id="fd">${S.devices.map(d=>`<option value="${d.id}" ${d.id===t.deviceId?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label><label class="fld" style="flex:2 1 220px"><span>Tên xét nghiệm *</span><input id="fn" value="${esc(t.name)}"></label><label class="fld"><span>Loại</span><select id="ft" ${hasRes?'disabled':''}>${[['quant',typeName.quant],['coi',SUBN.coi],['qual',typeName.qual],['semi',typeName.semi]].map(([k,v])=>`<option value="${k}" ${(k==='coi'?t.type==='quant'&&t.sub==='coi':k===t.type&&!(k==='quant'&&t.sub==='coi'))?'selected':''}>${v}</option>`).join('')}</select></label></div>
     ${q?`<div class="row" style="margin-top:10px"><label class="fld"><span>Đơn vị</span><input id="fu" value="${esc(t.unit)}" placeholder="mg/dL"></label><label class="fld"><span>Số chữ số thập phân</span><input id="fdec" inputmode="numeric" value="${esc(t.dec)}"></label><label class="fld"><span>TEa (nếu có)</span><div style="display:flex;gap:6px"><input id="fv" inputmode="decimal" value="${esc(t.tea?.value)}" placeholder="vd 10" ${hasRes?'disabled':''}><select id="fk" style="width:90px" ${hasRes?'disabled':''}><option value="pct" ${t.tea?.kind==='pct'?'selected':''}>%</option><option value="abs" ${t.tea?.kind==='abs'?'selected':''}>đơn vị</option></select></div></label></div>
+    <div class="row" style="margin-top:10px">${coi?`<label class="fld"><span>Cut-off (CO) – để tính Sigma ALS</span><input id="fco" inputmode="decimal" value="${ev(t.cutoff)}" placeholder="vd 1"></label>`:`<label class="fld" style="flex:2 1 260px"><span>Nhóm QC bộ xét nghiệm nhiễm (QCID)</span><select id="fsub" ${hasRes?'disabled':''}><option value="">Thường quy (không áp dụng)</option>${Object.entries(SUBN).filter(([k])=>k!=='coi').map(([k,v])=>`<option value="${k}" ${k===t.sub?'selected':''}>${v}</option>`).join('')}</select></label>`}${t.sub==='mol'?`<label class="fld"><span>Nhập nồng độ, đánh giá trên log10</span><span class="chk"><label><input type="checkbox" id="flog" ${t.log10?'checked':''} ${hasRes?'disabled':''}> log10</label></span></label>`:''}</div>
+    ${t.sub?`<small class="muted">${t.sub==='coi'?'Định tính có thang đo số: mức âm theo dõi <b>bất đối xứng</b> (Đạt khi LCL ≤ KQ < UCL; UCL, LCL lấy từ giới hạn NSX); mức dương theo dõi <b>đối xứng</b> L-J, nhập Mean/SD NSX, luật 1-3s, sau đó thiết lập giới hạn lab. Sigma ALS = (Mean QC dương − CO)/SD.':t.sub==='mol'?'SHPT: dùng giới hạn NSX (log10) đến khi thiết lập Mean/SD của lab; quy tắc 1-3s. Nhập Mean, SD theo log10, hoặc chỉ nhập giới hạn NSX dưới/trên thì app tự lấy Mean = giữa khoảng, SD = khoảng/6 (ngoài khoảng = vi phạm 1-3s). TEa thường dùng 0,5 log10 (HBV, HIV, HCV).':'Huyết thanh học: khi còn dùng Mean/SD NSX áp dụng 1-3s/2-2s/R-4s; sau khi thiết lập Mean/SD của lab chỉ còn 1-3s.'} [Roche QCID 2026, slide 16–17, 39]</small>`:''}
     <p style="margin:12px 0 4px;font-size:13px" class="muted">Quy tắc Westgard áp dụng</p><div class="chk">${Object.entries(ruleNames).map(([k,v])=>`<label><input type="checkbox" id="r_${k}" ${t.rules[k]!==false?'checked':''}>${v}</label>`).join('')}</div>`
     :`<label class="fld" style="margin-top:10px"><span>Thang kết quả, sắp xếp từ thấp đến cao, cách nhau bằng dấu phẩy</span><input id="fs" value="${esc(t.scale.join(', '))}" placeholder="Âm tính, ±, 1+, 2+, 3+"></label>`}
-    <p style="margin:14px 0 4px;font-size:13px" class="muted">Các mức nội kiểm</p><div class="scroll"><table><tr><th>Tên mức</th><th>Số lô</th>${q?'<th>Mean</th><th>SD</th>':`<th>Kết quả mong đợi</th>${t.type==='semi'?'<th>Sai lệch cho phép (bậc)</th>':''}`}<th></th></tr>${lv}</table></div><p><button type="button" id="addLv" class="sm">${I('plus')} Thêm mức</button></p>${hasRes?`<div class="alert" style="margin-top:8px;font-size:13px">Mean, SD, số lô, kết quả mong đợi và TEa của mức đã có kết quả được khóa ở đây. Muốn sửa, bấm nút <b>Mean/SD/TEa</b> trên đầu xét nghiệm: ở đó chọn “Sửa lại cho đúng” (áp dụng cả kết quả cũ) hoặc “Thông số mới từ bây giờ” (đổi lô, tính lại mean/SD).</div>`:''}`;
-    $('#ft').onchange=()=>{readForm();if(t.type!=='quant'&&!t.scale.length)t.scale=['Âm tính','Dương tính'];t.levels.forEach(l=>{if(t.type!=='quant'&&!t.scale.includes(l.expected))l.expected=t.scale[0]});draw()};
+    <details style="margin-top:12px" ${t.dpmo&&t.dpmo.on?'open':''}><summary class="muted" style="font-size:13px">DPMO – tỷ lệ kết quả bệnh nhân bị ảnh hưởng [Roche QCID 2026, slide 21–23]</summary>
+    <div class="chk" style="margin-top:6px"><label><input type="checkbox" id="fdp" ${t.dpmo&&t.dpmo.on?'checked':''}>Theo dõi DPMO (thêm ô “Số mẫu BN trong đợt” khi nhập QC)</label></div>
+    <div class="row" style="margin-top:6px"><label class="fld"><span>Số cơ hội lỗi / mẫu (opp)</span><input id="fdo" inputmode="numeric" value="${esc(t.dpmo?.opp??1)}"></label><label class="fld"><span>Tính định kỳ</span><select id="fdb"><option value="n">Mỗi N đợt QC</option><option value="month" ${t.dpmo?.by==='month'?'selected':''}>Theo tháng</option></select></label><label class="fld"><span>N (đợt)</span><input id="fdn" inputmode="numeric" value="${esc(t.dpmo?.block??10)}"></label></div>
+    <small class="muted">DPMO = số kết quả lỗi / số kết quả × số cơ hội × 10⁶. Đợt QC bị bác bỏ (có mức vi phạm) → toàn bộ mẫu BN của đợt tính là lỗi.</small></details>
+    <p style="margin:14px 0 4px;font-size:13px" class="muted">Các mức nội kiểm</p><div class="scroll"><table><tr><th>Tên mức</th><th>Số lô</th>${q?`<th>Mean${t.log10?' (log)':''}</th><th>SD${t.log10?' (log)':''}</th>${coi?'<th>Cách theo dõi</th>':''}${nsx?`<th>${coi?'LCL NSX':'NSX dưới'}${t.log10?' (log)':''}</th><th>${coi?'UCL NSX':'NSX trên'}${t.log10?' (log)':''}</th>`:''}`:`<th>Kết quả mong đợi</th>${t.type==='semi'?'<th>Sai lệch cho phép (bậc)</th>':''}`}<th></th></tr>${lv}</table></div><p><button type="button" id="addLv" class="sm">${I('plus')} Thêm mức</button></p>${hasRes?`<div class="alert" style="margin-top:8px;font-size:13px">Mean, SD, số lô, kết quả mong đợi và TEa của mức đã có kết quả được khóa ở đây. Muốn sửa, bấm nút <b>Mean/SD/TEa</b> trên đầu xét nghiệm: ở đó chọn “Sửa lại cho đúng” (áp dụng cả kết quả cũ) hoặc “Thông số mới từ bây giờ” (đổi lô, tính lại mean/SD).</div>`:''}`;
+    const fsb=$('#fsub');if(fsb)fsb.onchange=()=>{readForm();const p=SUBRULES[t.sub];if(p)t.rules={...defaultRules,...p};if(t.sub==='mol'){t.log10=true;if(!(num(t.tea?.value)>0))t.tea={kind:'abs',value:0.5}}draw()};
+    const flg=$('#flog');if(flg)flg.onchange=()=>{readForm();draw()};
+    t.levels.forEach((l,i)=>{const tr=$('#ltr'+i);if(tr)tr.onchange=()=>{readForm();draw()}});
+    $('#ft').onchange=()=>{readForm();if(t.sub==='coi'){t.rules={...defaultRules,...SUBRULES.coi};if(t.levels.length===1&&!t.levels[0].name.trim().replace('Mức 1','')){t.levels[0].name='Chứng âm';t.levels[0].track='asym';t.levels.push({id:uid(),name:'Chứng dương',lot:'',mean:'',sd:'',track:'sym'})}}if(t.type!=='quant'&&!t.scale.length)t.scale=['Âm tính','Dương tính'];t.levels.forEach(l=>{if(t.type!=='quant'&&!t.scale.includes(l.expected))l.expected=t.scale[0]});draw()};
     const fs=$('#fs');if(fs)fs.onchange=()=>{readForm();t.levels.forEach(l=>{if(!t.scale.includes(l.expected))l.expected=t.scale[0]});draw()};
     $('#addLv').onclick=()=>{readForm();t.levels.push({id:uid(),name:'Mức '+(t.levels.length+1),lot:'',mean:'',sd:'',expected:t.scale[0]||'',tol:0});draw()};
     $('#mb').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{readForm();t.levels.splice(+b.dataset.del,1);draw()});
@@ -1377,13 +1560,21 @@ function editTest(id,deviceId){
     readForm();
     t.name=t.name.trim();if(!t.name)return merr('Nhập tên xét nghiệm');
     if(!t.levels.length)return merr('Cần ít nhất một mức nội kiểm');
+    if(t.dpmo){if(!t.dpmo.on)delete t.dpmo;else{const o=num(t.dpmo.opp),b=parseInt(t.dpmo.block);if(!(o>=1&&Number.isInteger(o)))return merr('Số cơ hội lỗi phải là số nguyên ≥ 1');if(t.dpmo.by!=='month'&&!(b>=1))return merr('N đợt phải ≥ 1');t.dpmo={on:true,opp:o,by:t.dpmo.by==='month'?'month':'n',block:b>=1?b:10}}}
     for(const l of t.levels){
       l.name=l.name.trim();l.lot=l.lot.trim();if(!l.name)return merr('Mỗi mức cần có tên');
-      if(t.type==='quant'){const m=num(l.mean),s=num(l.sd);if(isNaN(m))return merr(`Mean của “${l.name}” không hợp lệ`);if(isNaN(s)||s<=0)return merr(`SD của “${l.name}” phải > 0`);l.mean=m;l.sd=s;delete l.expected;delete l.tol}
+      if(t.type==='quant'){
+        if(t.sub==='coi'&&l.track==='asym'){const a=String(l.nsxLcl??'').trim()===''?0:num(l.nsxLcl),b=num(l.nsxUcl);if(isNaN(b))return merr(`Nhập UCL NSX cho mức bất đối xứng “${l.name}”`);if(isNaN(a)||!(b>a))return merr(`“${l.name}”: UCL phải lớn hơn LCL`);l.nsxLcl=a;l.nsxUcl=b;l.mean=(a+b)/2;l.sd=(b-a)/6}
+        else if(t.sub==='coi'){delete l.nsxLcl;delete l.nsxUcl;l.track='sym'}
+        else if(t.sub==='mol'){const a=num(l.nsxLcl),b=num(l.nsxUcl);
+          if(!isNaN(a)&&!isNaN(b)){if(!(b>a))return merr(`Giới hạn NSX của “${l.name}”: trên phải lớn hơn dưới`);l.nsxLcl=a;l.nsxUcl=b;if(String(l.mean??'').trim()===''&&String(l.sd??'').trim()===''){l.mean=(a+b)/2;l.sd=(b-a)/6}}
+          else{delete l.nsxLcl;delete l.nsxUcl}}else{delete l.nsxLcl;delete l.nsxUcl}
+        if(t.sub!=='coi'||l.track!=='asym')delete l.track;
+        const m=num(l.mean),s=num(l.sd);if(isNaN(m))return merr(`Mean của “${l.name}” không hợp lệ`);if(isNaN(s)||s<=0)return merr(`SD của “${l.name}” phải > 0`);l.mean=m;l.sd=s;delete l.expected;delete l.tol}
       else{if(t.scale.length<2)return merr('Thang kết quả cần ít nhất 2 giá trị');if(!t.scale.includes(l.expected))return merr(`Chọn kết quả mong đợi cho “${l.name}”`);
         l.tol=t.type==='semi'?Math.max(0,parseInt(l.tol)||0):0;delete l.mean;delete l.sd}
     }
-    if(t.type==='quant'){const v=num(t.tea.value);t.tea={kind:t.tea.kind,value:isNaN(v)?0:v};delete t.scale}else{delete t.unit;delete t.tea;delete t.rules}
+    if(t.type==='quant'){const v=num(t.tea.value);t.tea={kind:t.tea.kind,value:isNaN(v)?0:v};delete t.scale;if(!t.sub)delete t.sub;if(!t.log10)delete t.log10;const co=num(t.cutoff);if(t.sub==='coi'&&!isNaN(co))t.cutoff=co;else delete t.cutoff}else{delete t.unit;delete t.tea;delete t.rules;delete t.sub;delete t.log10;delete t.cutoff}
     const ch=hasRes?diffTest(old,t):[];
     if(id){S.tests[S.tests.findIndex(x=>x.id===id)]=t}else S.tests.push(t);
     if(ch.length)addLog(t,'Khai báo: '+ch.join('; '));
@@ -1443,7 +1634,9 @@ const adviceBtn=flags=>{const u=[...new Set(flags)].filter(f=>ADV[advKey(f)]);re
 function showAdvice(flags){
   const keys=[...new Set(flags.map(advKey))].filter(k=>ADV[k]);
   const li=a=>`<ul class="adv">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  const cls=capaTpl().cls;
   let h=keys.length?keys.map(k=>`<div class="advbox"><h4>${esc(ADV[k].n)}</h4><b style="font-size:13px">Nguyên nhân có thể</b>${li(ADV[k].cause)}<b style="font-size:13px">Hướng xử trí</b>${li(ADV[k].act)}</div>`).join(''):'<p class="muted">Không có gợi ý cho trường hợp này.</p>';
+  h+=`<div class="advbox"><h4>Phân loại lỗi <small class="muted" style="font-weight:400">(bảng mẫu, sửa được${MGR()?' – <a href="#" data-act="capaTpl">sửa</a>':''})</small></h4><p style="white-space:pre-line;font-size:13.5px;margin:4px 0">${esc(cls)}</p></div>`;
   h+=`<div class="advbox"><h4>Quy trình chung khi QC vi phạm</h4><ol class="adv">${ADV_GENERAL.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div><p class="muted" style="font-size:13px">Gợi ý mang tính tham khảo theo thông lệ phòng xét nghiệm. Luôn ưu tiên SOP của phòng, hướng dẫn của nhà sản xuất thiết bị và thuốc thử.</p>`;
   modal('Gợi ý nguyên nhân và xử trí',h,null);
 }
@@ -1452,6 +1645,130 @@ function editAction(id){
   const quick=['Chạy lại QC cùng lọ','Chạy lại QC bằng lọ mới','Kiểm tra/thay thuốc thử','Hiệu chuẩn lại','Bảo trì / vệ sinh','Báo trưởng khoa / nhà cung cấp','Xem lại kết quả bệnh nhân'];
   modal('Hành động khắc phục',`<p class="muted">${esc(r.levelName)} · ${fmtDT(r.ts)}</p><textarea id="act" rows="4">${esc(r.action||'')}</textarea><div class="row" style="margin-top:8px">${quick.map(q=>`<button type="button" class="sm" data-q="${esc(q)}" style="flex:0 0 auto">${esc(q)}</button>`).join('')}</div><p class="muted" style="font-size:13px">Sau khi xử trí, chạy lại QC và chọn lý do “Chạy lại sau khắc phục” (hoặc ghi thêm sự kiện bảo trì/hiệu chuẩn bằng nút “Sự kiện”).</p>`,()=>{r.action=$('#act').value.trim();save();render()});
   $('#mb').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const a=$('#act');a.value=(a.value.trim()?a.value.trim().replace(/[.;]+$/,'')+'; ':'')+b.dataset.q});
+}
+/* ===================== v13.7 · Phiếu điều tra & khắc phục sự cố QC =====================
+   Gộp 2 checklist Roche: "QC Troubleshooting Checklist – Serology" [SER] và "– Molecular" [MOL] (nguồn: CLSI C24-Ed4, CLSI MM03-Ed3, Westgard 2010, Pereira 2020).
+   Một phiếu chung; khối riêng theo mẫu phiếu (sero = Huyết thanh học / chung, mol = SHPT). Thứ tự kiểm tra theo 2 checklist. Chỉ Quản lý được duyệt và đóng phiếu. */
+const CAPA=()=>(S.capa??=[]);
+const CAPA_KIND={sero:'Huyết thanh học / định lượng chung',mol:'Sinh học phân tử (SHPT)'};
+const CAPA_CTRL=['Chứng Âm (NC)','Chứng Dương (PC) – trên ngưỡng cho phép','Chứng Dương (PC) – dưới ngưỡng cho phép','Chứng Nội (IC)'];
+const CAPA_INIT=[
+ ['all','Xem xét dữ liệu QC (biểu đồ Levey-Jennings) trong khoảng thời gian xảy ra thay đổi (shift)/xu hướng (trend) (tuần, tháng…)'],
+ ['all','Thay đổi/xu hướng bắt đầu khi nào?'],
+ ['sero','Thay đổi/xu hướng xảy ra trên một hoặc nhiều mức QC?'],
+ ['all','Thay đổi/xu hướng xảy ra với một hoặc nhiều xét nghiệm? Liệt kê các xét nghiệm'],
+ ['sero','Thay đổi/xu hướng xảy ra trên một hoặc nhiều máy phân tích? Liệt kê các máy'],
+ ['all','Có quan sát thấy thay đổi/xu hướng tương tự trong dữ liệu so sánh bệnh nhân giữa các máy không?']];
+const CAPA_G=[
+ {k:'qc',n:'Kiểm tra vật liệu QC',it:[
+  ['sero','Vật liệu QC đang sử dụng còn xa ngày hết hạn ổn định không?'],['sero','Chai chứa QC có được bảo quản đúng cách giữa các lần sử dụng không?'],['sero','Lượng QC trong chai còn nhiều không?'],['sero','Vật liệu QC không có dấu hiệu bất thường nào? (màu, tủa…)'],['sero','Thay đổi có còn tiếp tục khi sử dụng chai QC mới không?'],['sero','Thay đổi có còn tiếp tục khi sử dụng hộp QC mới không?'],['sero','Vật liệu QC có cùng đợt hàng với các vật liệu trước không?'],['sero','Sự thay đổi QC có tiếp tục với chai từ đợt hàng khác không?'],['sero','Lô QC còn xa ngày hết hạn không?'],['sero','Lô QC đã sử dụng thời gian dài?'],['sero','Xác nhận lại T.Mean và SD đang cài đặt trên máy/phần mềm có chính xác?'],['sero','Giá trị T.Mean và SD đang sử dụng theo range của NSX?'],['sero','Kết quả QC của lab so với dữ liệu peergroup thế nào (nếu được)?'],
+  ['mol','Ống QC có được giao vận và bảo quản đúng điều kiện yêu cầu không?'],['mol','Ống QC và hộp giấy bên ngoài có biểu hiện rò rỉ không?'],['mol','Ống QC có đủ thể tích và không thấy bọt khí bên trong ống không?'],['mol','Ống QC có bị đổi màu hay xuất hiện kết tủa/cặn không?'],['mol','Ống QC có được để ổn định ở nhiệt độ phòng trước khi sử dụng không?'],['mol','Quy trình mở nắp và nạp ống QC lên hệ thống có gì bất thường không?'],['mol','Nếu QC cần hoàn nguyên, dung dịch hoàn nguyên có đảm bảo chất lượng và đúng hướng dẫn sử dụng không? (bỏ qua nếu QC sẵn sàng sử dụng)'],['mol','Nếu QC cần hoàn nguyên, quy trình hoàn nguyên có được thực hiện theo đúng hướng dẫn sử dụng không? (bỏ qua nếu QC sẵn sàng sử dụng)']]},
+ {k:'op',n:'Kiểm tra điều kiện vận hành (kiểm soát nhiễm)',it:[
+  ['mol','Bề mặt làm việc, tủ an toàn sinh học (BSC) có được vệ sinh và khử nhiễm định kỳ không?'],['mol','Tủ an toàn sinh học có được kiểm tra luồng thông khí và thay thế màng HEPA định kỳ không?'],['mol','Đơn vị có phương án khử nhiễm bề mặt bàn thao tác với mẫu bằng UV không?'],['mol','Đơn vị có phương án khử nhiễm bằng hóa chất không?'],['mol','Đơn vị có phương án kiểm tra ngoại nhiễm chéo trên các bề mặt thao tác định kỳ không?'],['mol','Đơn vị có phương án kiểm tra ngoại nhiễm chéo trên thiết bị định kỳ không?'],['mol','Đơn vị có phương án kiểm tra chất lượng không khí – độ ẩm – nhiệt độ trong không gian thao tác không?'],['mol','Đơn vị có phương án kiểm tra chất ức chế PCR trong không gian thao tác định kỳ không?'],['mol','Đơn vị có phương án kiểm tra chất ức chế PCR trên thiết bị định kỳ không?'],['mol','Kỹ thuật viên có tuân thủ nguyên tắc một chiều của phòng xét nghiệm SHPT không?'],['mol','Kỹ thuật viên có tuân thủ về việc mặc đồ bảo hộ đúng quy cách và chuyên biệt không gian không?'],['mol','Kỹ thuật viên có thay găng tay khi chuyển tiếp giữa các tương tác mẫu bệnh phẩm – QC – hóa chất – vật tư – thiết bị không?'],['mol','Kỹ thuật viên có sử dụng giấy không bụi khi thao tác với mẫu bệnh phẩm – QC – hóa chất – vật tư – thiết bị không?']]},
+ {k:'pre',n:'Kiểm tra quy trình tiền xử lý mẫu bệnh nhân',it:[
+  ['mol','Việc tiền xử lý mẫu có được tách biệt hoàn toàn với không gian chuẩn bị QC/hóa chất thuốc thử/vật tư không?'],['mol','Quá trình hút nhả mẫu có đảm bảo không xảy ra sự cố văng bắn/nhỏ giọt không?'],['mol','Pipette có được hiệu chuẩn định kỳ không?'],['mol','Bề mặt làm việc, tủ an toàn sinh học (BSC) có được vệ sinh và khử nhiễm trước và sau khi tiền xử lý mẫu không?']]},
+ {k:'rg',n:'Kiểm tra thuốc thử / hóa chất',it:[
+  ['all','Lô thuốc thử (hóa chất lỏng) còn xa ngày hết hạn không?'],['all','Thuốc thử (hóa chất lỏng) có cùng lô hàng với các hộp trước không?'],['all','Thay đổi có còn tiếp tục với hộp thuốc thử khác (nếu có thể)?'],['all','Thay đổi có còn tiếp tục với hộp thuốc thử khác đợt hàng (nếu có thể)?'],['all','Thuốc thử có cùng số lô với các hộp trước đó không?'],['all','Quy trình đánh giá lô thuốc mới không có thay đổi nào?'],['all','Hộp thuốc thử còn xa ngày hết hạn ổn định không? (ghi ngày đặt lên máy, số ngày ổn định còn lại)'],['all','Thuốc thử có dấu hiệu bất thường nào không?'],['all','QC không thay đổi ngay khi chuyển sang hộp thuốc mới?'],['mol','Các hóa chất dạng lỏng có xuất hiện bất thường gì không?']]},
+ {k:'cal',n:'Kiểm tra đường chuẩn',it:[
+  ['sero','Xét nghiệm không có chuẩn lại gần đây?'],['sero','Lô chuẩn và giá trị chuẩn sử dụng có tương ứng với lô đang cài đặt trên máy không?'],['sero','Kết quả chuẩn không có lỗi nào?'],['sero','Chất chuẩn không có dấu hiệu bất thường nào?'],['sero','Chạy lại chất chuẩn như mẫu và so sánh với giá trị target. Kết quả không có khác biệt?'],['sero','Thay đổi trên QC có còn tiếp tục sau khi chuẩn lại bằng chai chất chuẩn mới không?'],['sero','Chai chuẩn có cùng hộp với các chai trước đó không?'],['sero','Chai chuẩn có cùng đợt hàng với các chai trước đó không?'],['sero','QC vẫn tiếp tục thay đổi trên chai chuẩn từ đợt hàng khác (nếu có thể) không?'],['sero','Lô chuẩn không thay đổi mới?'],['sero','QC vẫn thay đổi sau khi chuẩn lại trên lô chuẩn mới?']]},
+ {k:'dev',n:'Kiểm tra thiết bị',it:[
+  ['sero','Thiết bị không có thực hiện bảo trì bảo dưỡng gần đây?'],['mol','Thiết bị có thực hiện bảo dưỡng và khử nhiễm định kỳ không?'],['all','Có cảnh báo lỗi hoặc sự cố thiết bị không?'],['all','Có thông báo thu hồi, cảnh báo hoặc hướng dẫn liên quan từ nhà sản xuất không?'],['all','Các khuyến cáo của NSX đã được tuân thủ đầy đủ? (ghi các khuyến cáo chưa tuân thủ)'],['mol','Chất thải rắn và chất thải lỏng bên trong thiết bị có được dọn dẹp định kỳ không?'],['mol','Bề mặt thiết bị và các trạm rửa bình thường, không xuất hiện cặn/kết tủa/vết mẫu bắn…?'],['mol','Đĩa khuếch đại/phát hiện sau khi thực hiện PCR có được dọn dẹp ra khỏi thiết bị không?'],['mol','Đĩa khuếch đại/phát hiện sau PCR không có biểu hiện bất thường (miếng dán hở, đĩa cong biến dạng, dung dịch trong giếng bay hơi/đổi màu/kết tủa…)?']]},
+ {k:'env',n:'Kiểm tra môi trường',it:[
+  ['all','Có báo động bất thường về nhiệt độ/điều kiện bảo quản của tủ lạnh (hóa chất, mẫu) không?'],['all','Có báo động bất thường về nhiệt độ hoặc độ ẩm trong phòng xét nghiệm không?'],['mol','Bề mặt sàn nhà, bàn thao tác, vỏ ngoài thiết bị có đảm bảo vệ sinh không?'],['mol','Không có bảo trì/bảo dưỡng gần đây? (ghi ngày bảo trì gần nhất)'],['sero','Không có vấn đề về chất lượng nước? (ghi độ dẫn điện của nước)'],['sero','Không có bảo trì/bảo dưỡng hay thay lọc nước gần đây? (ghi ngày gần nhất)']]},
+ {k:'add',n:'Điều tra bổ sung',it:[
+  ['all','Có thay đổi đáng kể kết quả cùng mẫu bệnh nhân trước và sau khi QC thay đổi không?'],['all','Kết quả cùng mẫu bệnh nhân có thay đổi khi chạy so sánh với thiết bị tương tự đang hoạt động bình thường (nếu có thể) hoặc lab khác cùng phương pháp không?'],['all','Kết quả mẫu PT/EQA có thay đổi trước và sau khi xảy ra thay đổi QC không? (đảm bảo chất phân tích còn ổn định trong điều kiện lưu trữ)']]}];
+const CAPA_PLAN=['Xem xét kết quả điều tra','Nguyên nhân xác định của sự cố QC','Hành động khắc phục','Ảnh hưởng kết quả bệnh nhân','Điều chỉnh quy trình QC (T.Mean/T.SD, luật QC, thời điểm chạy…)','Yêu cầu điều tra/theo dõi thêm (tư vấn thêm từ NSX về QC/thiết bị…)','Thực hiện thay đổi cần thiết','Lưu tài liệu về quá trình điều tra và hành động đã thực hiện'];
+/* Bảng mẫu (khoa sửa được, lưu ở S.capaTpl). Nội dung mặc định chỉ là khung, khoa điều chỉnh theo SOP. */
+const CAPA_TPL0={
+ cls:'Phân loại lỗi theo quy tắc (Westgard 2010, cần đối chiếu CLSI C24):\n- 1-3s: sai số ngẫu nhiên hoặc sai số hệ thống lớn\n- R-4s: sai số ngẫu nhiên\n- 2-2s, 4-1s, 10x: sai số hệ thống\n- Mức âm ≥ UCL (QC bất đối xứng), định tính không đồng thuận: xem xét nhiễm chéo, vật liệu QC, thuốc thử',
+ rerun:'Tiêu chí chấp nhận QC chạy lại (mẫu – khoa điều chỉnh theo SOP):\n- Chạy lại tất cả các mức QC sau khi đã khắc phục nguyên nhân\n- Tất cả các mức đạt theo quy tắc QC đang áp dụng cho xét nghiệm\n- Không chạy lại nhiều lần cùng một lọ QC chỉ để "tìm" kết quả đạt',
+ patient:'Xem lại kết quả bệnh nhân đã trả (mẫu – khoa điều chỉnh theo SOP):\n- Phạm vi: các mẫu bệnh nhân từ lần QC đạt gần nhất trước sự cố đến khi QC đạt trở lại\n- Chọn mẫu chạy lại theo SOP của khoa; so sánh với kết quả đã trả theo tiêu chí chấp nhận của khoa\n- Kết quả khác biệt có ý nghĩa lâm sàng: báo bác sĩ điều trị, đính chính kết quả, ghi hồ sơ sự không phù hợp'};
+const capaTpl=()=>({...CAPA_TPL0,...(S.capaTpl||{})});
+const MGR=()=>!STAFF&&!VIEW;
+const capaOf=rid=>CAPA().find(c=>(c.resultIds||[]).includes(rid));
+const capaItems=(kind,g)=>g.it.map((x,i)=>({key:g.k+'-'+x[0]+'-'+i,on:x[0]==='all'||x[0]===kind,txt:x[1]})).filter(x=>x.on);
+function capaNew(rid){const r=S.results.find(x=>x.id===rid),t=T(r.testId),{out}=evalTest(t);
+  const sib=S.results.filter(x=>x.testId===r.testId&&x.ts===r.ts&&out[x.id]&&out[x.id].status==='fail');
+  const ids=[...new Set([r.id,...sib.map(x=>x.id)])],flags=[...new Set(ids.flatMap(id=>out[id]?.flags||[]))];
+  return{id:uid(),testId:t.id,deviceId:t.deviceId,resultIds:ids,ts:Date.now(),kind:t.sub==='mol'?'mol':'sero',incident:`${flags.join(', ')||'QC không đạt'} · ${ids.map(id=>S.results.find(x=>x.id===id)?.levelName).join(', ')} · ${fmtDT(r.ts)}`,
+    op:LSX.getItem('iqc.op')||'',qa:'',approver:'',ctrl:[],init:{},chk:{},plan:CAPA_PLAN.map(()=>({done:false,txt:''})),note:'',fixTs:null,tpl:{rerun:capaTpl().rerun,patient:capaTpl().patient},patNote:'',status:'open'}}
+function capaRerun(c){const t=T(c.testId);if(!t)return null;const {res,out}=evalTest(t),t0=c.fixTs||Math.max(...c.resultIds.map(id=>S.results.find(x=>x.id===id)?.ts||0));
+  const nx=res.filter(r=>r.ts>t0&&out[r.id]);if(!nx.length)return{t0,none:true};const ts=nx[0].ts,run=nx.filter(r=>r.ts===ts);
+  return{t0,ts,run:run.map(r=>({r,o:out[r.id]})),ok:run.every(r=>out[r.id].status!=='fail')}}
+function capaEdit(cid,rid){
+  let c=cid?CAPA().find(x=>x.id===cid):capaOf(rid);const isNew=!c;if(!c)c=capaNew(rid);c=structuredClone(c);
+  const t=T(c.testId),dev=D(c.deviceId),mgr=MGR(),closed=c.status==='closed',ro=closed&&!mgr;
+  const yn=(k,v)=>`<select id="ck_${k}_v" aria-label="Kết quả kiểm tra"><option value=""></option>${[['y','Có'],['n','Không'],['na','NA']].map(([a,b])=>`<option value="${a}" ${v===a?'selected':''}>${b}</option>`).join('')}</select>`;
+  const read=()=>{const g=i=>$(i);c.kind=g('#ckind').value;c.incident=g('#cinc').value.trim();c.op=g('#cop').value.trim();c.qa=g('#cqa').value.trim();c.note=g('#cnote').value.trim();c.patNote=g('#cpat').value.trim();
+    c.tpl={rerun:g('#ctr').value,patient:g('#ctp').value};const fx=g('#cfix').value;c.fixTs=fx?new Date(fx).getTime():null;
+    c.ctrl=[...document.querySelectorAll('#mb [data-ctrl]:checked')].map(x=>+x.dataset.ctrl);
+    document.querySelectorAll('#mb [data-init]').forEach(x=>c.init[x.dataset.init]=x.value.trim());
+    document.querySelectorAll('#mb [id^="ck_"][id$="_v"]').forEach(x=>{const k=x.id.slice(3,-2),o={v:x.value,n:$('#ck_'+k+'_n').value.trim()};const tr=$('#ck_'+k+'_t');if(tr&&tr.value)o.t=tr.value;if(o.v||o.n||o.t)c.chk[k]=o;else delete c.chk[k]});
+    c.plan=CAPA_PLAN.map((_,i)=>({done:$('#pl_'+i+'_d').checked,txt:$('#pl_'+i+'_t').value.trim()}));
+    if(mgr){c.approver=g('#capr').value.trim();c.status=g('#cst').value}};
+  const draw=()=>{const rr=capaRerun(c),kd=c.kind,vr=c.resultIds.map(id=>S.results.find(x=>x.id===id)).filter(Boolean);
+    const init=CAPA_INIT.map((x,i)=>x[0]==='all'||x[0]===kd?`<tr><td>${esc(x[1])}</td><td><input data-init="${i}" value="${esc(c.init[i]||'')}"></td></tr>`:'').join('');
+    let ord=0;const grp=CAPA_G.map(g=>{const it=capaItems(kd,g);if(!it.length)return'';ord++;
+      return `<tr class="hd"><th colspan="${kd==='mol'?4:3}">${'①②③④⑤⑥⑦⑧'[ord-1]} ${esc(g.n)}</th></tr>`+it.map(x=>{const v=c.chk[x.key]||{};return `<tr><td>${esc(x.txt)}</td><td>${yn(x.key,v.v)}</td>${kd==='mol'?`<td><select id="ck_${x.key}_t" aria-label="Xu hướng sự cố"><option value=""></option><option value="fn" ${v.t==='fn'?'selected':''}>Âm tính giả</option><option value="fp" ${v.t==='fp'?'selected':''}>Dương tính giả</option></select></td>`:''}<td><input id="ck_${x.key}_n" value="${esc(v.n||'')}" placeholder="Ghi chú"></td></tr>`}).join('')}).join('');
+    const plan=CAPA_PLAN.map((p,i)=>`<tr><td style="text-align:center"><input type="checkbox" id="pl_${i}_d" ${c.plan[i]?.done?'checked':''} aria-label="Hoàn thành"></td><td>${esc(p)}</td><td><textarea id="pl_${i}_t" rows="1">${esc(c.plan[i]?.txt||'')}</textarea></td></tr>`).join('');
+    $('#mb').innerHTML=`<div class="row"><label class="fld" style="flex:2 1 300px"><span>Sự cố</span><input id="cinc" value="${esc(c.incident)}"></label><label class="fld"><span>Mẫu phiếu</span><select id="ckind">${Object.entries(CAPA_KIND).map(([k,v])=>`<option value="${k}" ${k===kd?'selected':''}>${v}</option>`).join('')}</select></label></div>
+    <p class="muted" style="font-size:13px;margin:6px 0">Xét nghiệm <b>${esc(t?.name||'')}</b> · ${esc(dev?.name||'')} · Kết quả vi phạm: ${vr.map(r=>`${esc(r.levelName)}${r.lot?' (lô '+esc(r.lot)+')':''} ${fmtDT(r.ts)}`).join('; ')}</p>
+    <div class="row"><label class="fld"><span>Kỹ thuật viên</span><input id="cop" value="${esc(c.op)}"></label><label class="fld"><span>Chuyên viên kỹ thuật/chất lượng</span><input id="cqa" value="${esc(c.qa)}"></label></div>
+    <h3 style="margin:14px 0 6px">1. ${kd==='mol'?'Phân loại sự cố':'Thông tin ban đầu'}</h3>
+    ${kd==='mol'?`<div class="chk" style="margin-bottom:6px"><span class="muted" style="font-size:13px">Sự cố xảy ra với loại chứng:</span> ${CAPA_CTRL.map((x,i)=>`<label><input type="checkbox" data-ctrl="${i}" ${c.ctrl.includes(i)?'checked':''}>${esc(x)}</label>`).join('')}</div>`:''}
+    <div class="scroll"><table class="m capa">${init}</table></div>
+    <h3 style="margin:14px 0 6px">2. Điều tra nguyên nhân sự cố <small class="muted" style="font-weight:400">(theo thứ tự)</small></h3>
+    <div class="scroll"><table class="m capa"><tr class="hd"><th>Mục kiểm tra</th><th>Kết quả</th>${kd==='mol'?'<th>Xu hướng</th>':''}<th>Ghi chú</th></tr>${grp}</table></div>
+    <label class="fld" style="margin-top:8px"><span>Ghi chú điều tra</span><textarea id="cnote" rows="2">${esc(c.note||'')}</textarea></label>
+    <h3 style="margin:14px 0 6px">3. Xem xét kết quả điều tra và kế hoạch hành động</h3>
+    <div class="scroll"><table class="m capa"><tr class="hd"><th>Xong</th><th>Nhiệm vụ</th><th>Chi tiết</th></tr>${plan}</table></div>
+    <h3 style="margin:14px 0 6px">4. Chạy lại QC và xem lại kết quả bệnh nhân</h3>
+    <div class="row"><label class="fld" style="max-width:260px"><span>Thời điểm đã khắc phục xong</span><input type="datetime-local" id="cfix" value="${c.fixTs?toLocal(c.fixTs):''}"></label></div>
+    <p style="font-size:13.5px;margin:6px 0">${!rr||rr.none?'<span class="muted">Chưa có kết quả QC nào sau thời điểm '+fmtDT(rr?.t0||c.ts)+'.</span>':`QC chạy lại lúc <b>${fmtDT(rr.ts)}</b>: ${rr.run.map(x=>`${esc(x.r.levelName)} <span class="badge ${x.o.status}">${{ok:'Đạt',warn:'Cảnh báo',fail:'Không đạt'}[x.o.status]}</span>`).join(' ')} → <b style="color:var(--${rr.ok?'ok':'fail'})">${rr.ok?'QC chạy lại đạt':'QC chạy lại chưa đạt'}</b>`}</p>
+    <label class="fld"><span>Tiêu chí chấp nhận QC chạy lại <small class="muted">(bảng mẫu, sửa được)</small></span><textarea id="ctr" rows="3">${esc(c.tpl?.rerun||'')}</textarea></label>
+    <label class="fld" style="margin-top:8px"><span>Xem lại kết quả bệnh nhân đã trả <small class="muted">(bảng mẫu, sửa được)</small></span><textarea id="ctp" rows="3">${esc(c.tpl?.patient||'')}</textarea></label>
+    <label class="fld" style="margin-top:8px"><span>Kết quả xem lại bệnh nhân (số mẫu, kết luận)</span><textarea id="cpat" rows="2">${esc(c.patNote||'')}</textarea></label>
+    <h3 style="margin:14px 0 6px">Duyệt</h3>
+    <div class="row"><label class="fld"><span>Người duyệt (Giám đốc y khoa/Trưởng khoa)</span><input id="capr" value="${esc(c.approver||'')}" ${mgr?'':'disabled'}></label><label class="fld"><span>Trạng thái</span><select id="cst" ${mgr?'':'disabled'}><option value="open">Đang mở</option><option value="closed" ${c.status==='closed'?'selected':''}>Đã đóng</option></select></label></div>
+    ${mgr?'':'<small class="muted">Chỉ Quản lý được ký duyệt và đóng phiếu.</small>'}${c.closedTs?`<small class="muted"> Đóng lúc ${fmtDT(c.closedTs)}${c.closedBy?' · '+esc(c.closedBy):''}.</small>`:''}
+    <p class="muted" style="font-size:12px;margin-top:10px">Nguồn: QC Troubleshooting Checklist – Serology/Molecular (Roche, 2026), theo CLSI C24-Ed4, CLSI MM03-Ed3, Westgard 2010, Pereira 2020.</p>`;
+    $('#ckind').onchange=()=>{read();draw()};$('#cfix').onchange=()=>{read();draw()};
+    if(ro)$('#mb').querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true)};
+  modal((isNew?'Lập':'Sửa')+' phiếu điều tra & khắc phục sự cố QC','',ro?null:()=>{read();
+    if(c.status==='closed'&&!c.approver)return merr('Nhập người duyệt trước khi đóng phiếu');
+    const old=CAPA().find(x=>x.id===c.id);if(c.status==='closed'&&(!old||old.status!=='closed')){c.closedTs=Date.now();c.closedBy=c.approver}if(c.status==='open'){delete c.closedTs;delete c.closedBy}
+    if(old)Object.assign(old,c);else CAPA().push(c);
+    addLog(t,`${old?'Cập nhật':'Lập'} phiếu điều tra khắc phục: ${c.incident}${c.status==='closed'&&(!old||old.status!=='closed')?' · đã đóng, duyệt: '+c.approver:''}`);
+    save();render();toast(old?'Đã lưu phiếu':'Đã lập phiếu');
+  },{wide:true,saveLabel:'Lưu phiếu'});
+  draw();
+  if(!isNew){const bb=document.createElement('button');bb.type='button';bb.className='sm';bb.innerHTML=I('file')+' In phiếu';bb.style.marginRight='auto';bb.onclick=()=>{$('#m').close();capaPrint(c.id)};$('#ms').parentElement.prepend(bb);$('#m').addEventListener('close',()=>bb.remove(),{once:true})}
+}
+function capaDocHTML(c){const t=T(c.testId),dev=D(c.deviceId),kd=c.kind,rr=capaRerun(c),Y={y:'Có',n:'Không',na:'NA'},TR={fn:'Âm tính giả',fp:'Dương tính giả'};
+  const vr=c.resultIds.map(id=>S.results.find(x=>x.id===id)).filter(Boolean);let ord=0;
+  return `<h1>Bảng điều tra và khắc phục sự cố QC${kd==='mol'?' – Sinh học phân tử':''}</h1>
+  <table class="kv"><tr><td>Sự cố</td><td>${esc(c.incident)}</td></tr><tr><td>Xét nghiệm</td><td>${esc(t?.name||'')}</td></tr><tr><td>Máy phân tích</td><td>${esc(dev?.name||'')}</td></tr><tr><td>Kết quả vi phạm</td><td>${vr.map(r=>`${esc(r.levelName)}${r.lot?' (lô '+esc(r.lot)+')':''} ${fmtDT(r.ts)}`).join('; ')}</td></tr><tr><td>Kỹ thuật viên</td><td>${esc(c.op||'')}</td></tr><tr><td>Chuyên viên KT/CL</td><td>${esc(c.qa||'')}</td></tr><tr><td>Ngày lập</td><td>${fmtDT(c.ts)}</td></tr></table>
+  <h2>1. ${kd==='mol'?'Phân loại sự cố':'Thông tin ban đầu'}</h2>${kd==='mol'?`<p>Loại chứng: ${CAPA_CTRL.map((x,i)=>(c.ctrl||[]).includes(i)?'☑ '+esc(x):'☐ '+esc(x)).join(' · ')}</p>`:''}
+  <table>${CAPA_INIT.map((x,i)=>x[0]==='all'||x[0]===kd?`<tr><td>${esc(x[1])}</td><td>${esc(c.init?.[i]||'')}</td></tr>`:'').join('')}</table>
+  <h2>2. Điều tra nguyên nhân sự cố</h2><table><tr><th>Mục kiểm tra</th><th>KQ</th>${kd==='mol'?'<th>Xu hướng</th>':''}<th>Ghi chú</th></tr>${CAPA_G.map(g=>{const it=capaItems(kd,g);if(!it.length)return'';ord++;return `<tr><th colspan="${kd==='mol'?4:3}" style="text-align:left">${'①②③④⑤⑥⑦⑧'[ord-1]} ${esc(g.n)}</th></tr>`+it.map(x=>{const v=c.chk?.[x.key]||{};return `<tr><td>${esc(x.txt)}</td><td>${Y[v.v]||''}</td>${kd==='mol'?`<td>${TR[v.t]||''}</td>`:''}<td>${esc(v.n||'')}</td></tr>`}).join('')}).join('')}</table>
+  ${c.note?`<p><b>Ghi chú:</b> ${esc(c.note)}</p>`:''}
+  <h2>3. Xem xét kết quả điều tra và kế hoạch hành động</h2><table><tr><th>Xong</th><th>Nhiệm vụ</th><th>Chi tiết</th></tr>${CAPA_PLAN.map((p,i)=>`<tr><td>${c.plan?.[i]?.done?'☑':'☐'}</td><td>${esc(p)}</td><td>${esc(c.plan?.[i]?.txt||'')}</td></tr>`).join('')}</table>
+  <h2>4. Chạy lại QC và xem lại kết quả bệnh nhân</h2><p>${c.fixTs?'Khắc phục xong: '+fmtDT(c.fixTs)+'. ':''}${!rr||rr.none?'Chưa có kết quả QC chạy lại.':`QC chạy lại ${fmtDT(rr.ts)}: ${rr.run.map(x=>esc(x.r.levelName)+' '+({ok:'Đạt',warn:'Cảnh báo',fail:'Không đạt'}[x.o.status])).join(', ')} → <b>${rr.ok?'Đạt':'Chưa đạt'}</b>`}</p>
+  <p style="white-space:pre-line"><b>Tiêu chí chấp nhận QC chạy lại:</b>\n${esc(c.tpl?.rerun||'')}</p><p style="white-space:pre-line"><b>Xem lại kết quả bệnh nhân:</b>\n${esc(c.tpl?.patient||'')}</p>${c.patNote?`<p style="white-space:pre-line"><b>Kết quả xem lại:</b> ${esc(c.patNote)}</p>`:''}
+  <p><b>Trạng thái:</b> ${c.status==='closed'?'Đã đóng'+(c.closedTs?' ('+fmtDT(c.closedTs)+')':''):'Đang mở'} · <b>Người duyệt:</b> ${esc(c.approver||'')}</p>
+  <div class="sig"><div>Kỹ thuật viên</div><div>Chuyên viên KT/CL</div><div>Giám đốc y khoa / Trưởng khoa</div></div>
+  <p class="muted" style="font-size:11px">Theo QC Troubleshooting Checklist – Serology/Molecular (Roche 2026); CLSI C24-Ed4; CLSI MM03-Ed3; Westgard 2010; Pereira 2020.</p>`}
+function capaPrint(cid){const c=CAPA().find(x=>x.id===cid);if(!c)return;
+  $('#rep').innerHTML=`<div class="bar"><button class="pri" data-act="repPrint">In / Lưu PDF</button><button data-act="repClose">Đóng</button></div><div class="page capadoc">${capaDocHTML(c)}</div>`;
+  $('#rep').classList.add('on');$('#rep').scrollTop=0}
+function capaListHTML(list,title){if(!list.length)return'';
+  return `<div class="card" id="s-capa"><h2>${title} (${list.length})</h2><div class="scroll"><table class="m"><tr class="hd"><th>Ngày lập</th><th>Xét nghiệm</th><th>Sự cố</th><th>Trạng thái</th><th></th></tr>${list.slice().sort((a,b)=>(a.status==='open'?0:1)-(b.status==='open'?0:1)||b.ts-a.ts).map(c=>`<tr><td>${fmtDT(c.ts)}</td><td>${esc(T(c.testId)?.name||'(đã xóa)')}</td><td>${esc(c.incident)}</td><td><span class="badge ${c.status==='open'?'warn':'ok'}">${c.status==='open'?'Đang mở':'Đã đóng'}</span></td><td style="white-space:nowrap"><button class="sm" data-act="capa" data-id="${c.id}">${I('edit')} Mở</button> <button class="sm" data-act="capaPrint" data-id="${c.id}">${I('file')} In</button></td></tr>`).join('')}</table></div></div>`}
+function capaTplEdit(){const v=capaTpl();
+  modal('Bảng mẫu phiếu khắc phục (khoa sửa theo SOP)',`<p class="muted" style="margin-top:0">Nội dung dùng làm mặc định cho phiếu mới. Phiếu đã lập giữ nội dung của nó.</p>
+  <label class="fld"><span>Phân loại lỗi theo quy tắc</span><textarea id="tpc" rows="6">${esc(v.cls)}</textarea></label>
+  <label class="fld" style="margin-top:8px"><span>Tiêu chí chấp nhận QC chạy lại</span><textarea id="tpr" rows="5">${esc(v.rerun)}</textarea></label>
+  <label class="fld" style="margin-top:8px"><span>Xem lại kết quả bệnh nhân đã trả</span><textarea id="tpp" rows="5">${esc(v.patient)}</textarea></label>`,()=>{
+    if(!MGR())return merr('Chỉ Quản lý được sửa bảng mẫu');S.capaTpl={cls:$('#tpc').value,rerun:$('#tpr').value,patient:$('#tpp').value};save();toast('Đã lưu bảng mẫu')});
 }
 function editEvent(testId,evId){
   const t=T(testId),dev=D(t.deviceId),e=evId?S.events.find(x=>x.id===evId):null;
@@ -1471,27 +1788,30 @@ function editEvent(testId,evId){
 function editResult(id){
   const r=S.results.find(x=>x.id===id),t=T(r.testId),q=t.type==='quant',d=t.dec??2;
   const sib=S.results.filter(x=>x.testId===r.testId&&x.ts===r.ts&&x.id!==r.id);
-  const val=q?`<input id="rv" inputmode="decimal" value="${esc(r.value)}">`:`<select id="rv">${t.scale.map(s=>`<option ${s===r.value?'selected':''}>${esc(s)}</option>`).join('')}${t.scale.includes(r.value)?'':`<option selected>${esc(r.value)}</option>`}</select>`;
+  const lgR=isLog(t)&&r.raw!=null,val=q?`<input id="rv" inputmode="decimal" value="${esc(lgR?r.raw:r.value)}">`:`<select id="rv">${t.scale.map(s=>`<option ${s===r.value?'selected':''}>${esc(s)}</option>`).join('')}${t.scale.includes(r.value)?'':`<option selected>${esc(r.value)}</option>`}</select>`;
   const par=q?`Mean ${fmt(r.mean,d)} · SD ${fmt(r.sd,d)}`:`mục tiêu ${esc(r.expected)}${t.type==='semi'?` (±${r.tol||0} bậc)`:''}`;
   const rs=REASONS.includes(r.reason)||!r.reason?REASONS:[...REASONS,r.reason];
   modal('Sửa kết quả nội kiểm',`<p class="muted" style="margin-top:0"><b>${esc(r.levelName)}</b>${r.lot?' · lô '+esc(r.lot):''} · thông số lúc nhập: ${par}<br><small>Muốn đổi mean/SD/TEa, dùng nút “Mean/SD/TEa” của xét nghiệm.</small></p>
-  <div class="row"><label class="fld"><span>Kết quả${q&&t.unit?' ('+esc(t.unit)+')':''}</span>${val}</label><label class="fld"><span>Ngày giờ</span><input type="datetime-local" id="rd" value="${toLocal(r.ts)}"></label></div>
+  <div class="row"><label class="fld"><span>Kết quả${q&&t.unit?' ('+esc(t.unit)+(lgR?', nồng độ; app tự tính log10':'')+')':''}</span>${val}</label><label class="fld"><span>Ngày giờ</span><input type="datetime-local" id="rd" value="${toLocal(r.ts)}"></label></div>
   ${sib.length?`<div class="chk" style="margin-top:6px"><label><input type="checkbox" id="rsib" checked>Đổi giờ cho cả ${sib.length} mức khác trong cùng lần chạy</label></div>`:''}
   <div class="row" style="margin-top:10px"><label class="fld"><span>Lý do chạy QC</span><select id="rr">${rs.map(x=>`<option ${x===(r.reason||'Thường quy')?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input id="ro" value="${esc(r.op||'')}"></label></div>
   <label class="fld" style="margin-top:10px"><span>Ghi chú</span><input id="rn" value="${esc(r.note||'')}"></label>
+  ${t.dpmo&&t.dpmo.on||r.nu!=null?`<label class="fld" style="margin-top:10px;max-width:260px"><span>Số mẫu BN trong đợt (DPMO, áp cho cả lần chạy)</span><input id="rnu" inputmode="numeric" value="${r.nu??''}"></label>`:''}
   <label class="fld" style="margin-top:10px"><span>Hành động khắc phục</span><textarea id="ra" rows="2">${esc(r.action||'')}</textarea></label>
   <label class="fld" style="margin-top:10px"><span>Lý do sửa (ghi vào nhật ký, không bắt buộc)</span><input id="rl" placeholder="vd: gõ nhầm số"></label>`,()=>{
-    let v=$('#rv').value;if(q){v=num(v);if(isNaN(v))return merr('Giá trị không hợp lệ')}
+    let v=$('#rv').value,nraw;if(q){if(lgR){const iv=inVal(t,v);if(iv.err)return merr('Giá trị: '+iv.err);v=iv.value;nraw=iv.raw}else{v=num(v);if(isNaN(v))return merr('Giá trị không hợp lệ')}}
     const dv=$('#rd').value,ts=new Date(dv).getTime();if(!dv||isNaN(ts))return merr('Chọn ngày giờ');
     const ch=[],oldTs=r.ts,why=$('#rl').value.trim(),nr=$('#rr').value,no=$('#ro').value.trim(),nn=$('#rn').value.trim(),na=$('#ra').value.trim();
-    if(String(v)!==String(r.value))ch.push(`kết quả ${r.value} → ${v}`);
+    if(String(v)!==String(r.value))ch.push(lgR?`kết quả ${fmtRaw(r.raw)} → ${fmtRaw(nraw)} ${t.unit||''}`:`kết quả ${r.value} → ${v}`);
     if(ts!==r.ts)ch.push(`giờ ${fmtDT(r.ts)} → ${fmtDT(ts)}`);
     if(nr!==(r.reason||'Thường quy'))ch.push('lý do chạy QC');
     if(no!==(r.op||''))ch.push('người thực hiện');
     if(nn!==(r.note||''))ch.push('ghi chú');
     if(na!==(r.action||''))ch.push('hành động khắc phục');
+    let nuN;const rnu=$('#rnu');if(rnu){const x=rnu.value.trim();nuN=x===''?undefined:Number(x);if(x!==''&&!(nuN>=0&&Number.isInteger(nuN)))return merr('Số mẫu BN phải là số nguyên ≥ 0');if(nuN!==r.nu)ch.push(`số mẫu BN ${r.nu??'–'} → ${nuN??'–'}`)}
     if(!ch.length)return true;
-    r.value=v;r.reason=nr;r.op=no;r.note=nn;r.action=na;
+    if(rnu)[r,...sib].forEach(x=>{if(nuN==null)delete x.nu;else x.nu=nuN});
+    r.value=v;if(lgR)r.raw=nraw;r.reason=nr;r.op=no;r.note=nn;r.action=na;
     const mv=ts!==oldTs?(($('#rsib')&&$('#rsib').checked)?[r,...sib]:[r]):[];
     mv.forEach(x=>{x.ts=ts;x.run=dv.slice(0,10)});
     addLog(t,`Sửa KQ ${r.levelName} (${fmtDT(oldTs)}): ${ch.join('; ')}${why?' — '+why:''}`);
@@ -1499,9 +1819,68 @@ function editResult(id){
   });
 }
 
+/* ---------- v13.3: thiết lập giới hạn lab (NSX → lab) và đổi lô QC ----------
+   [Roche QCID 2026, slide 17]: chạy ≥20 ngày (n=2/lần) với giới hạn NSX, loại điểm vi phạm, tính Mean/SD của lab,
+   áp dụng giới hạn lab; huyết thanh học và SHPT sau đó chỉ còn luật 1-3s (xác nhận của khoa, 11/12/2026). */
+const LAB_RULES={r12:false,r13:true,r22:false,r4s:false,r41:false,r10x:false};
+function labSetupData(t,N){const {res,out}=evalTest(t);
+  return t.levels.filter(l=>l.track!=='asym').map(l=>{const all=res.filter(r=>r.levelId===l.id&&(r.lot||'')===(l.lot||'')&&r.mean===l.mean&&r.sd===l.sd);
+    const win=all.slice(0,N),ok=win.filter(r=>out[r.id].status!=='fail'),v=ok.map(r=>r.value);
+    /* v13.10 [CLSI C24-A3 §6.3.1, §8.6.2–8.6.4]: ≥20 lần đo ở 20 ngày khác nhau; Mean lab phải nằm trong khoảng NSX công bố */
+    const days=new Set(ok.map(r=>ymd(r.ts))).size,m=QC.mean(v);
+    const ref=l.nsxLcl!=null&&l.nsxUcl!=null?{lo:l.nsxLcl,hi:l.nsxUcl,src:'giới hạn NSX'}:t.phase!=='lab'&&l.sd>0?{lo:l.mean-3*l.sd,hi:l.mean+3*l.sd,src:'Mean ± 3SD NSX đang dùng'}:null;
+    const outNsx=ref&&isFinite(m)&&(m<ref.lo||m>ref.hi);
+    return{l,win,ok,later:all.slice(N),n:v.length,excl:win.length-ok.length,mean:m,sd:QC.sd(v),last:win.length?win[win.length-1].ts:null,days,ref,outNsx}})}
+const labWarn=x=>[...(x.days<20?[`chỉ có ${x.days} ngày khác nhau (khuyến nghị ≥ 20 ngày; C24-A3 §6.3.1, §8.6.4)`]:[]),...(x.outNsx?[`Mean lab nằm ngoài ${x.ref.src} ${fmt(x.ref.lo,3)}–${fmt(x.ref.hi,3)} (C24-A3 §8.6.2)`]:[])];
+async function labLimits(id){
+  const t=T(id),d=Math.max(t.dec??2,isLog(t)?3:0),N0=t.sub==='coi'?40:20;
+  if(t.phase==='lab'&&!await ask('Xét nghiệm này đã dùng giới hạn lab.\nTính lại từ các kết quả đang dùng giới hạn hiện tại?',{ok:'Tính lại'}))return;
+  const body=N=>{const D=labSetupData(t,N);return `<div class="scroll"><table><tr><th>Mức</th><th>Lô</th><th>Số điểm dùng</th><th>Số ngày</th><th>Loại (vi phạm)</th><th>Mean lab</th><th>SD lab</th>${isLog(t)?'':'<th>CV%</th>'}<th>−3SD</th><th>+3SD</th><th>KQ sau đó</th></tr>${D.map(x=>`<tr><td>${esc(x.l.name)}</td><td>${esc(x.l.lot||'')}</td><td>${x.n}${x.win.length<N?` <small style="color:var(--fail)">(chưa đủ ${N})</small>`:''}</td><td${x.days<20?' style="color:var(--fail);font-weight:600"':''}>${x.days}</td><td>${x.excl}</td><td${x.outNsx?' style="color:var(--fail)"':''}><b>${fmt(x.mean,d)}</b>${x.ref?`<br><small class="muted">NSX ${fmt(x.ref.lo,d)}–${fmt(x.ref.hi,d)}</small>`:''}</td><td><b>${fmt(x.sd,d)}</b></td>${isLog(t)?'':`<td>${fmt(x.sd/x.mean*100,1)}%</td>`}<td>${fmt(x.mean-3*x.sd,d)}</td><td>${fmt(x.mean+3*x.sd,d)}</td><td>${x.later.length}</td></tr>`).join('')}</table></div>${(()=>{const W=D.flatMap(x=>labWarn(x).map(w=>esc(x.l.name)+': '+w));return W.length?`<div class="alert" style="margin-top:8px;color:var(--fail);font-size:13px"><b>Cảnh báo:</b><ul style="margin:4px 0 0 18px;padding:0">${W.map(w=>`<li>${w}</li>`).join('')}</ul></div>`:''})()}`};
+  modal('Thiết lập giới hạn lab · '+t.name,`<p class="muted" style="margin-top:0">Quy trình [Roche QCID 2026, slide 17]: chạy tối thiểu 20 ngày ở điều kiện thường quy (n=2/lần chạy) với giới hạn NSX → loại các điểm vi phạm → tính Mean, SD → áp dụng giới hạn của lab. Sau khi áp dụng, ${t.sub==='sero'?'huyết thanh học':'xét nghiệm'} chỉ còn <b>luật 1-3s</b>.</p>
+  <label class="fld"><span>Số kết quả đầu của lô QC hiện tại dùng để tính (mỗi mức)</span><input id="lln" inputmode="numeric" value="${N0}" style="max-width:120px"></label>
+  <div id="llb" style="margin-top:10px">${body(N0)}</div>
+  <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="llw">Đã xem các cảnh báo ở trên (nếu có), vẫn áp dụng (ghi vào nhật ký)</label></div>
+  <div class="chk" style="margin-top:4px"><label><input type="checkbox" id="lla" checked>Đánh giá lại các kết quả đã nhập sau giai đoạn thiết lập theo giới hạn lab (luật 1-3s)</label></div>
+  <p class="muted" style="font-size:12.5px">Có ghi sự kiện “Thay đổi thông số” và nhật ký. Mức QC bất đối xứng (mức âm) không áp dụng.</p>`,()=>{
+    const N=parseInt($('#lln').value)||N0,D=labSetupData(t,N);
+    for(const x of D){if(x.n<2||!(x.sd>0))return merr(`${x.l.name}: cần ít nhất 2 kết quả đạt để tính SD`)}
+    const W=D.flatMap(x=>labWarn(x).map(w=>x.l.name+': '+w));if(W.length&&!$('#llw').checked)return merr('Có cảnh báo (số ngày < 20 hoặc Mean ngoài khoảng NSX). Đánh dấu “Đã xem các cảnh báo” để vẫn áp dụng.');
+    undoMark();const ap=$('#lla').checked,lastTs=Math.max(...D.map(x=>x.last));let nUp=0;const ch=[];
+    D.forEach(x=>{const l=x.l,om=l.mean,os=l.sd;l.mean=+x.mean.toPrecision(12);l.sd=+x.sd.toPrecision(12);delete l.prov;ch.push(`${l.name}: Mean ${fmt(om,d)} → ${fmt(l.mean,d)}, SD ${fmt(os,d)} → ${fmt(l.sd,d)} (n=${x.n})`);
+      if(ap)x.later.forEach(r=>{r.mean=l.mean;r.sd=l.sd;r.rs={...defaultRules,...LAB_RULES};nUp++})});
+    t.rules={...defaultRules,...LAB_RULES};t.phase='lab';
+    S.events.push({id:uid(),deviceId:t.deviceId,testId:t.id,ts:lastTs+1,type:'param',op:'',note:'Áp dụng giới hạn lab, chỉ còn luật 1-3s. '+ch.join('; '),reset:false});
+    addLog(t,`Thiết lập giới hạn lab từ ${N} kết quả đầu mỗi mức: ${ch.join('; ')}${ap?`; đánh giá lại ${nUp} kết quả sau đó`:''}${W.length?'. Áp dụng dù có cảnh báo: '+W.join('; '):''}`);
+    save();render();toast('Đã áp dụng giới hạn lab');
+  },{wide:true});
+  $('#lln').oninput=()=>{const N=parseInt($('#lln').value);if(N>1)$('#llb').innerHTML=body(N)};
+}
+/* Đổi lô QC [Roche QCID 2026, slide 53–62; CLSI C24-Ed4]: ≥10 điểm/10 ngày lập Mean mới; SD_new = Mean_new × CV_old / 100; SD/CV gộp nhiều lô. */
+function lotChange(id){
+  const t=T(id),d=Math.max(t.dec??2,isLog(t)?3:0),{res,out}=evalTest(t);
+  /* v13.11 [CLSI C24-A3 §8.6.3]: lô mới lý tưởng ≥20 lần đo ở 20 ngày; ít hơn thì Mean/SD là giá trị tạm thời, tính lại khi đủ dữ liệu */
+  const lv=t.levels.filter(l=>l.track!=='asym').map(l=>{const lots=new Map();res.filter(r=>r.levelId===l.id&&out[r.id].status!=='fail').forEach(r=>{const k=r.lot||'';(lots.get(k)||lots.set(k,[]).get(k)).push(r)});
+    const L=[...lots].map(([lot,rr])=>{const v=rr.map(r=>r.value);return{lot,n:v.length,days:new Set(rr.map(r=>ymd(r.ts))).size,mean:QC.mean(v),sd:QC.sd(v),cv:QC.cv(v)}}),old=L.filter(x=>x.lot!==(l.lot||'')&&x.n>1);
+    const cur=L.find(x=>x.lot===(l.lot||'')),cvPool=QC.pooled(L.filter(x=>x.n>1).map(x=>({n:x.n,v:x.cv}))),sdPool=QC.pooled(L.filter(x=>x.n>1).map(x=>({n:x.n,v:x.sd}))),cvOld=old.length?QC.pooled(old.map(x=>({n:x.n,v:x.cv}))):NaN;
+    return{l,L,cur,cvPool,sdPool,cvOld,isNew:old.length>0}});/* v13.13: lô hiện tại khác lô đã có dữ liệu → mức đang đổi lô */
+  const rows=lv.map((x,i)=>`<tr><td><b>${esc(x.l.name)}</b><br><small class="muted">lô hiện tại ${esc(x.l.lot||'–')}</small></td><td>${x.L.map(y=>`<div><small>${esc(y.lot||'(không ghi lô)')}: n=${y.n} · ${y.days} ngày, Mean ${fmt(y.mean,d)}, SD ${fmt(y.sd,d)}${isLog(t)?'':`, CV ${fmt(y.cv,2)}%`}</small></div>`).join('')||'<small class="muted">chưa có</small>'}</td><td>${isLog(t)?`SD gộp ${fmt(x.sdPool,d)}`:`CV gộp ${fmt(x.cvPool,2)}%<br><small class="muted">các lô cũ: ${fmt(x.cvOld,2)}%</small>`}</td>
+    <td><input id="lcm${i}" inputmode="decimal" value="${x.isNew&&x.cur&&x.cur.n>=10?+x.cur.mean.toPrecision(6):''}" placeholder="${!x.isNew?'không đổi lô':x.cur?(x.cur.n<10?`n=${x.cur.n}<10`:'Mean mới'):'Mean mới'}" style="width:96px">${x.isNew&&x.cur&&x.cur.n>=10&&x.cur.days<20?`<br><small style="color:var(--warn)">Tạm thời: ${x.cur.days} ngày &lt; 20</small>`:''}</td><td><input id="lcc${i}" inputmode="decimal" value="${isLog(t)?'':(isFinite(x.cvOld)?+x.cvOld.toPrecision(6):isFinite(x.cvPool)?+x.cvPool.toPrecision(6):'')}" style="width:80px" ${isLog(t)?'disabled placeholder="–"':''}></td><td id="lcs${i}"></td></tr>`).join('');
+  modal('Đổi lô QC · SD/CV gộp · '+t.name,`<p class="muted" style="margin-top:0">[Roche QCID 2026, slide 53–62; CLSI C24-Ed4] Chạy lô mới song song lô cũ; Mean ban đầu từ <b>tối thiểu 10 điểm trong 10 ngày</b>; SD ban đầu = Mean mới × CV cũ / 100 (CV tích lũy lô cũ); cập nhật SD/CV bằng giá trị gộp: √(Σ(nᵢ−1)·SDᵢ² / (Σnᵢ − k)). Chỉ tính các kết quả không vi phạm. <b>CLSI C24-A3 §8.6.3</b>: lý tưởng ≥ 20 lần đo ở 20 ngày khác nhau; nếu lô mới chưa đủ 20 ngày, Mean/SD áp dụng là <b>giá trị tạm thời</b>, app đánh dấu “tạm thời” và cần tính lại khi đủ dữ liệu.${isLog(t)?' Xét nghiệm log10: dùng SD gộp (đơn vị log), không dùng CV.':''}</p>
+  <div class="scroll"><table><tr><th>Mức</th><th>Theo lô</th><th>Gộp</th><th>Mean lô mới</th><th>CV cũ %</th><th>SD lô mới</th></tr>${rows}</table></div>
+  <p class="muted" style="font-size:12.5px">Bấm “Áp dụng” để dùng Mean/SD lô mới từ bây giờ (như “Thông số mới từ bây giờ”, có ghi sự kiện TS). Để trống Mean nếu không đổi mức đó.</p>`,()=>{
+    const ch=[];const upd=[];
+    for(let i=0;i<lv.length;i++){const m=num($('#lcm'+i).value);if(isNaN(m))continue;const sdN=isLog(t)?lv[i].sdPool:QC.sdFromCv(m,num($('#lcc'+i).value));if(!(sdN>0))return merr(`${lv[i].l.name}: chưa tính được SD lô mới`);upd.push([lv[i].l,m,sdN,lv[i].cur?lv[i].cur.days:0])}
+    if(!upd.length)return merr('Chưa nhập Mean lô mới');
+    undoMark();upd.forEach(([l,m,sdN,dy])=>{const pv=dy<20;ch.push(`${l.name}: Mean ${fmt(l.mean,d)} → ${fmt(m,d)}, SD ${fmt(l.sd,d)} → ${fmt(sdN,d)}${pv?` (tạm thời, ${dy} ngày)`:''}`);l.mean=m;l.sd=+sdN.toPrecision(12);if(pv)l.prov={days:dy,ts:Date.now()};else delete l.prov});
+    if(S.results.some(r=>r.testId===t.id))S.events.push({id:uid(),deviceId:t.deviceId,testId:t.id,ts:Date.now(),type:'param',op:'',note:'Đổi lô QC: '+ch.join('; '),reset:false});
+    addLog(t,'Đổi lô QC (SD = Mean × CV cũ/100): '+ch.join('; '));save();render();toast('Đã cập nhật Mean/SD lô mới');
+  },{wide:true});
+  const calc=()=>lv.forEach((x,i)=>{const m=num($('#lcm'+i).value),c=num($('#lcc'+i).value),v=isLog(t)?x.sdPool:QC.sdFromCv(m,c);$('#lcs'+i).textContent=isNaN(m)?'':fmt(v,d)});
+  $('#mb').querySelectorAll('input').forEach(x=>x.oninput=calc);calc();
+}
 function editParams(id){
   const t0=T(id),q=t0.type==='quant',hasRes=S.results.some(r=>r.testId===id);
-  const lv=t0.levels.map((l,i)=>`<tr><td><b>${esc(l.name)}</b></td><td><input id="pl${i}" value="${esc(l.lot||'')}" placeholder="tuỳ chọn"></td>${q?`<td><input id="pm${i}" inputmode="decimal" value="${esc(l.mean)}"></td><td><input id="ps${i}" inputmode="decimal" value="${esc(l.sd)}"></td>`:`<td><select id="pe${i}">${t0.scale.map(s=>`<option ${s===l.expected?'selected':''}>${esc(s)}</option>`).join('')}</select></td>${t0.type==='semi'?`<td><input id="pt${i}" inputmode="numeric" value="${esc(l.tol??0)}" style="width:70px"></td>`:''}`}</tr>`).join('');
+  const lv=t0.levels.map((l,i)=>`<tr><td><b>${esc(l.name)}</b></td><td><input id="pl${i}" value="${esc(l.lot||'')}" placeholder="tuỳ chọn"></td>${q?(isAsym(l)?`<td><input id="pm${i}" inputmode="decimal" value="${esc(l.nsxLcl)}" title="LCL"><small class="muted">LCL</small></td><td><input id="ps${i}" inputmode="decimal" value="${esc(l.nsxUcl)}" title="UCL"><small class="muted">UCL (bất đối xứng)</small></td>`:`<td><input id="pm${i}" inputmode="decimal" value="${esc(l.mean)}"></td><td><input id="ps${i}" inputmode="decimal" value="${esc(l.sd)}"></td>`):`<td><select id="pe${i}">${t0.scale.map(s=>`<option ${s===l.expected?'selected':''}>${esc(s)}</option>`).join('')}</select></td>${t0.type==='semi'?`<td><input id="pt${i}" inputmode="numeric" value="${esc(l.tol??0)}" style="width:70px"></td>`:''}`}</tr>`).join('');
   modal('Sửa thông số · '+t0.name,`<label class="mode"><input type="radio" name="pmode" value="fix" checked><div><b>Sửa lại cho đúng</b><small>Dùng khi khai báo nhầm hoặc cần chỉnh lại số liệu mục tiêu. Áp dụng cả cho kết quả đã nhập: biểu đồ vẽ lại liền mạch, đánh giá Westgard tính lại, không có vạch TS. Có ghi vào nhật ký chỉnh sửa.</small></div></label>
   <label class="mode"><input type="radio" name="pmode" value="new"><div><b>Thông số mới từ bây giờ</b><small>Dùng khi đổi lô QC hoặc tính lại mean/SD sau khi có đủ số liệu. Kết quả cũ giữ thông số cũ, biểu đồ đổi vạch giới hạn tại điểm này và ghi chú TS.</small></div></label>
   <div class="scroll"><table><tr><th>Mức</th><th>Số lô</th>${q?'<th>Mean</th><th>SD</th>':`<th>Kết quả mong đợi</th>${t0.type==='semi'?'<th>Sai lệch cho phép (bậc)</th>':''}`}</tr>${lv}</table></div>
@@ -1510,7 +1889,8 @@ function editParams(id){
   <div id="pnew" style="display:none"><label class="fld" style="margin-top:10px"><span>Lý do / ghi chú (hiện trên biểu đồ)</span><input id="prs" placeholder="vd: đổi lô QC, tính lại SD sau 30 điểm"></label></div>`,()=>{
     const mode=document.querySelector('input[name=pmode]:checked').value,old=structuredClone(t0),t=structuredClone(t0);
     for(let i=0;i<t.levels.length;i++){const l=t.levels[i];l.lot=$('#pl'+i).value.trim();
-      if(q){const m=num($('#pm'+i).value),s=num($('#ps'+i).value);if(isNaN(m))return merr(`Mean của “${l.name}” không hợp lệ`);if(isNaN(s)||s<=0)return merr(`SD của “${l.name}” phải > 0`);l.mean=m;l.sd=s}
+      if(q&&isAsym(l)){const a=num($('#pm'+i).value),b=num($('#ps'+i).value);if(isNaN(a)||isNaN(b)||!(b>a))return merr(`“${l.name}”: UCL phải lớn hơn LCL`);l.nsxLcl=a;l.nsxUcl=b;l.mean=(a+b)/2;l.sd=(b-a)/6}
+      else if(q){const m=num($('#pm'+i).value),s=num($('#ps'+i).value);if(isNaN(m))return merr(`Mean của “${l.name}” không hợp lệ`);if(isNaN(s)||s<=0)return merr(`SD của “${l.name}” phải > 0`);if(m!==l.mean||s!==l.sd)delete l.prov;l.mean=m;l.sd=s}
       else{l.expected=$('#pe'+i).value;if(t.type==='semi')l.tol=Math.max(0,parseInt($('#pt'+i).value)||0)}}
     if(q){const v=num($('#pfv').value);t.tea={kind:$('#pfk').value,value:isNaN(v)?0:v}}
     const ch=diffTest(old,t);
@@ -1520,7 +1900,7 @@ function editParams(id){
       t.levels.forEach(l=>{const ol=old.levels.find(x=>x.id===l.id);
         S.results.forEach(r=>{if(r.testId!==id||r.levelId!==l.id)return;
           if(scope!=='all'&&!isCur(old,ol,r))return;
-          if(q){r.mean=l.mean;r.sd=l.sd}else{r.expected=l.expected;r.tol=l.tol}
+          if(q){r.mean=l.mean;r.sd=l.sd;if(isAsym(l)){r.lcl=l.nsxLcl;r.ucl=l.nsxUcl}}else{r.expected=l.expected;r.tol=l.tol}
           if((ol.lot||'')!==l.lot)r.lot=l.lot;
           n++});
       });
@@ -1593,22 +1973,23 @@ function ptsStats(t,l,pts){
   const n=pts.length;
   if(t.type!=='quant'){const bad=pts.filter(p=>p.o.status==='fail').length;return{n,pct:n?(n-bad)/n*100:null,fail:bad}}
   if(!n)return{n,fail:0};
+  if(pts[0].o&&pts[0].o.asym){const bad=pts.filter(p=>p.o.status==='fail').length;return{n,fail:bad,asym:true}}
   const v=pts.map(p=>p.r.value),mean=v.reduce((a,b)=>a+b,0)/n,sd=n>1?Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/(n-1)):null;
   const cv=sd!=null?sd/mean*100:null,bias=l.mean?(mean-l.mean)/l.mean*100:null;
-  const sig=t.tea&&t.tea.kind==='pct'&&t.tea.value>0&&cv&&bias!=null?(t.tea.value-Math.abs(bias))/cv:null;
+  const sig=sd!=null&&l.mean!=null?(x=>isFinite(x)?x:null)(sigTea(t,l.mean,mean,sd)):null;
   return{n,mean,sd,cv,bias,sig,fail:pts.filter(p=>p.o.status==='fail').length};
 }
 function exportXlsx(testId){
   const tests=S.tests.filter(t=>!testId||t.id===testId);
   if(!tests.length){toast('Chưa có dữ liệu để xuất');return}
   const st={ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm'},rd=(x,d)=>x==null||isNaN(x)?'':+x.toFixed(d);
-  const R=[['Thiết bị','Xét nghiệm','Loại','Mức','Lô','Thời gian','Kết quả','Mean','SD','z / độ lệch bậc','Trạng thái','Quy tắc / ghi nhận','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục']];
+  const R=[['Thiết bị','Xét nghiệm','Loại','Mức','Lô','Thời gian','Kết quả','Mean','SD','z / độ lệch bậc','Trạng thái','Quy tắc / ghi nhận','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục','Số mẫu BN']];
   const X=[['Thiết bị','Xét nghiệm','Loại','Mức','Lô','n','Mean mục tiêu','SD mục tiêu','TB thực tế','SD thực tế','CV %','Bias %','Sigma','Tỷ lệ đạt %','Số không đạt']];
   const C=[['Thiết bị','Xét nghiệm','Loại','Đơn vị','TEa','Mức','Lô','Mean','SD','Kết quả mong đợi','Sai lệch cho phép (bậc)','Thang kết quả']];
   const E=[['Thiết bị','Áp dụng cho','Loại sự kiện','Thời gian','Người thực hiện','Nội dung','Bắt đầu chuỗi quy tắc mới']];
   tests.forEach(t=>{
     const dn=D(t.deviceId)?.name||'',{res,out}=evalTest(t),q=t.type==='quant',d=t.dec??2;
-    res.forEach(r=>{const o=out[r.id]||{flags:[],status:'ok'};R.push([dn,t.name,typeName[t.type],r.levelName,r.lot||'',{d:r.ts},q?r.value:String(r.value),r.mean??'',r.sd??'',q?rd(o.z,2):o.dev,st[o.status],o.flags.join('; '),r.reason||'Thường quy',r.op||'',r.note||'',r.action||''])});
+    res.forEach(r=>{const o=out[r.id]||{flags:[],status:'ok'};R.push([dn,t.name,typeName[t.type],r.levelName,r.lot||'',{d:r.ts},q?r.value:String(r.value),r.mean??'',r.sd??'',q?rd(o.z,2):o.dev,st[o.status],o.flags.join('; '),r.reason||'Thường quy',r.op||'',r.note||'',r.action||'',r.nu??''])});
     t.levels.forEach(l=>{
       const s=ptsStats(t,l,res.filter(r=>isCur(t,l,r)&&out[r.id]).map(r=>({r,o:out[r.id]})));
       X.push(q?[dn,t.name,typeName[t.type],l.name,l.lot||'',s.n,l.mean,l.sd,rd(s.mean,d+1),rd(s.sd,d+1),rd(s.cv,1),rd(s.bias,1),rd(s.sig,1),'',s.fail]:[dn,t.name,typeName[t.type],l.name,l.lot||'',s.n,'','','','','','','',rd(s.pct,1),s.fail]);
@@ -1703,7 +2084,7 @@ const fold=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/
 const nrm=s=>fold(s).replace(/[^a-z0-9]/g,'');
 const nk=s=>String(s??'').trim().toLowerCase().replace(/\s+/g,' ');
 const str=v=>v==null?'':String(v).trim();
-const HDR={dev:['thietbi','tenthietbi','may'],test:['xetnghiem','tenxetnghiem','chiso'],type:['loai','loaixetnghiem'],level:['muc','mucqc','tenmuc','mucnoikiem'],lot:['lo','solo','lot'],unit:['donvi'],mean:['mean','tb','trungbinh'],sd:['sd','dolechchuan'],tea:['tea'],teak:['donvitea','loaitea'],exp:['ketquamongdoi','mongdoi','muctieu'],scale:['thang','thangdo','thangketqua'],tol:['sailechchophep','sailechchophepbac'],dt:['ngaygio','thoigian','ngay','datetime'],val:['ketqua','giatri'],reason:['lydochayqc','lydo'],op:['nguoithuchien'],note:['ghichu','noidung'],action:['hanhdongkhacphuc'],ap:['apdungcho'],evt:['loaisukien'],reset:['batdauchuoiquytacmoi']};
+const HDR={nu:['somaubn','somaubenhnhan','somau','sobn','somaubntrongdot'],dev:['thietbi','tenthietbi','may'],test:['xetnghiem','tenxetnghiem','chiso'],type:['loai','loaixetnghiem'],level:['muc','mucqc','tenmuc','mucnoikiem'],lot:['lo','solo','lot'],unit:['donvi'],mean:['mean','tb','trungbinh'],sd:['sd','dolechchuan'],tea:['tea'],teak:['donvitea','loaitea'],exp:['ketquamongdoi','mongdoi','muctieu'],scale:['thang','thangdo','thangketqua'],tol:['sailechchophep','sailechchophepbac'],dt:['ngaygio','thoigian','ngay','datetime'],val:['ketqua','giatri'],reason:['lydochayqc','lydo'],op:['nguoithuchien'],note:['ghichu','noidung'],action:['hanhdongkhacphuc'],ap:['apdungcho'],evt:['loaisukien'],reset:['batdauchuoiquytacmoi']};
 function mapHeaders(rows){
   for(let i=0;i<Math.min(rows.length,6);i++){
     const cm={};let hit=0;
@@ -1771,7 +2152,7 @@ function buildImport(sheets){
         const ts=parseDT(g('dt')),raw=g('val');
         if(raw===''){err(sh.name,ln,'thiếu Kết quả');continue}
         if(isNaN(ts)){err(sh.name,ln,'Ngày giờ không hợp lệ: '+g('dt')+' (dùng dd/mm/yyyy hh:mm)');continue}
-        items.push({sh:sh.name,ln,dev,test,lv,tk,lk,ts,raw,own:{mean,sd,exp:str(g('exp')),tol:mnum(g('tol')),lot:str(g('lot'))},reason:str(g('reason')),op:str(g('op')),note:str(g('note')),action:str(g('action'))});
+        items.push({sh:sh.name,ln,dev,test,lv,tk,lk,ts,raw,own:{mean,sd,exp:str(g('exp')),tol:mnum(g('tol')),lot:str(g('lot'))},reason:str(g('reason')),op:str(g('op')),note:str(g('note')),action:str(g('action')),nu:mnum(g('nu'))});
       }
     }
   }
@@ -1787,6 +2168,7 @@ function buildImport(sheets){
     if(type==='quant'){
       if(isNaN(numv)){err(it.sh,it.ln,'Kết quả không phải số: '+it.raw);return}
       value=numv;
+      if(t&&isLog(t)){if(!(numv>0)){err(it.sh,it.ln,'Nồng độ phải > 0 để tính log10: '+it.raw);return}value=Math.log10(numv);it.rawv=numv}
       const pm=Number.isFinite(it.own.mean)?it.own.mean:(lvl?lvl.mean:lc.mean),ps=Number.isFinite(it.own.sd)?it.own.sd:(lvl?lvl.sd:lc.sd);
       if(!Number.isFinite(pm)||!(ps>0)){err(it.sh,it.ln,`thiếu Mean/SD (SD phải > 0) cho mức "${it.lv}"`);return}
       rec={mean:pm,sd:ps};
@@ -1810,7 +2192,7 @@ function buildImport(sheets){
     const k=mkKey(t.id,lvl.id,it.ts,value);
     if(seen.has(k)){st.dup++;return}
     seen.add(k);
-    C.results.push({id:uid(),testId:t.id,levelId:lvl.id,levelName:lvl.name,run:ymd(it.ts),ts:it.ts,value,lot:it.own.lot||lvl.lot||'',...rec,reason:it.reason||'Thường quy',op:it.op,note:it.note,action:it.action});
+    C.results.push({id:uid(),testId:t.id,levelId:lvl.id,levelName:lvl.name,run:ymd(it.ts),ts:it.ts,value,...(it.rawv!=null?{raw:it.rawv}:{}),...rsOf(t),...asymOf(lvl),lot:it.own.lot||lvl.lot||'',...rec,reason:it.reason||'Thường quy',op:it.op,note:it.note,action:it.action,...(Number.isInteger(it.nu)&&it.nu>=0?{nu:it.nu}:{})});
     st.res++;st.first??=t.id;
   });
   const eseen=new Set(C.events.map(e=>[e.deviceId,e.testId||'',e.type,Math.round(e.ts/60000),e.note||''].join('|')));
@@ -1842,7 +2224,7 @@ function importDialog(file){
 }
 function downloadTemplate(){
   const dt=(y,m,d,h,mi)=>({d:new Date(y,m-1,d,h,mi).getTime()});
-  const H=['Thiết bị','Xét nghiệm','Loại','Mức','Số lô','Đơn vị','Mean','SD','TEa','Đơn vị TEa','Kết quả mong đợi','Thang kết quả','Sai lệch cho phép (bậc)','Ngày giờ','Kết quả','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục'];
+  const H=['Thiết bị','Xét nghiệm','Loại','Mức','Số lô','Đơn vị','Mean','SD','TEa','Đơn vị TEa','Kết quả mong đợi','Thang kết quả','Sai lệch cho phép (bậc)','Ngày giờ','Kết quả','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục','Số mẫu BN'];
   const R=[H,
     ['Máy sinh hóa AU480','Glucose','Định lượng','Mức 1','L2401','mg/dL',92,2.8,10,'%','','','',dt(2026,10,1,7,30),91.4,'Thường quy','Lan','',''],
     ['Máy sinh hóa AU480','Glucose','Định lượng','Mức 1','L2401','mg/dL',92,2.8,10,'%','','','',dt(2026,10,2,7,30),94.1,'Thường quy','Minh','',''],
@@ -1868,6 +2250,7 @@ function downloadTemplate(){
     ['Ngày giờ','Có','Ô ngày giờ của Excel, hoặc chữ dạng dd/mm/yyyy hh:mm. Chỉ có ngày thì lấy 08:00.'],
     ['Kết quả','Có','Số (định lượng) hoặc chữ nằm trong thang (định tính, thang đo).'],
     ['Lý do chạy QC, Người thực hiện, Ghi chú, Hành động khắc phục','Không','Thông tin đi kèm.'],
+    ['Số mẫu BN','Không','Số mẫu bệnh nhân trong đợt QC, dùng tính DPMO (khi xét nghiệm bật DPMO). Ghi cùng số cho các mức của một đợt.'],
     ['Cột khác','','Cột lạ bị bỏ qua. File xuất từ chính app (Xuất Excel) nhập lại được; sheet “Khai báo” và “Sự kiện” nếu có cũng được đọc.'],
     ['Nhập trùng','','Dòng có cùng xét nghiệm, mức, thời gian và kết quả với dữ liệu đã có sẽ bị bỏ qua, nên nhập lại cùng file không bị nhân đôi.']];
   const blob=buildXlsx([{name:'Nhập liệu',rows:R,widths:[22,18,12,12,9,9,8,8,6,10,16,26,12,17,10,14,14,18,22]},{name:'Hướng dẫn',rows:G,widths:[34,24,100]}]);
@@ -1898,15 +2281,21 @@ function reportTest(t,range){
   h+=`<p style="margin:4px 0">${sum.n} kết quả: ${sum.ok} đạt, ${sum.warn} cảnh báo, ${sum.fail} vi phạm.</p>`;
   const gs=groupsOf(inR,out),lgs=levelGroups(inR,out);
   h+=notesHTML(t,lgs);
-  if(t.type==='quant'&&lgs.length>=2)h+=`<h3>Tất cả các mức (z-score)</h3>`+zChart(t,lgs);
+  const lgz=lgs.filter(g=>g.pts.every(p=>!p.o.asym));
+  if(t.type==='quant'&&lgz.length>=2)h+=`<h3>Tất cả các mức (z-score)</h3>`+zChart(t,lgz);
   lgs.forEach(g=>{
     const l=g.level,sub=t.type==='quant'?`TB ${fmt(l.mean,d)} · SD ${fmt(l.sd,d)}`:`mục tiêu: ${esc(l.expected)}${t.type==='semi'?` (±${l.tol||0} bậc)`:''}`;
-    h+=`<h3>${esc(l.name)}${l.lot?' · lô '+esc(l.lot):''} <span class="muted" style="font-weight:400">${sub}</span></h3>`+(t.type==='quant'?ljChart(l,g.pts,t):stepChart(l,g.pts,t));
+    const asy=g.pts.length&&g.pts[0].o.asym;
+    h+=`<h3>${esc(l.name)}${l.lot?' · lô '+esc(l.lot):''} <span class="muted" style="font-weight:400">${asy?'QC bất đối xứng · UCL '+fmt(g.pts[0].r.ucl,d):sub}</span></h3>`+(t.type==='quant'?(asy?asymChart(l,g.pts,t):ljChart(l,g.pts,t)):stepChart(l,g.pts,t));
   });
   const rows=gs.map(g=>{const l=g.level,s=ptsStats(t,l,g.pts);
     return t.type==='quant'?`<tr><td>${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${s.n}</td><td>${fmt(l.mean,d)}</td><td>${fmt(s.mean,d)}</td><td>${fmt(s.sd,d)}</td><td>${fmt(s.cv,1)}%</td><td>${fmt(s.bias,1)}%</td><td>${fmt(s.sig,1)}</td><td>${s.fail}</td></tr>`
       :`<tr><td>${esc(l.name)}</td><td>${esc(l.lot)}</td><td>${esc(l.expected)}</td><td>${s.n}</td><td>${s.pct==null?'–':fmt(s.pct,1)+'%'}</td><td>${s.fail}</td></tr>`}).join('');
   h+=`<h3>Thống kê trong kỳ</h3><div class="scroll"><table>${t.type==='quant'?'<tr><th>Mức</th><th>Lô</th><th>n</th><th>TB mục tiêu</th><th>TB thực tế</th><th>SD thực tế</th><th>CV%</th><th>Bias%</th><th>Sigma</th><th>Vi phạm</th></tr>':'<tr><th>Mức</th><th>Lô</th><th>Mục tiêu</th><th>n</th><th>Tỷ lệ đạt</th><th>Không đạt</th></tr>'}${rows}</table></div>`;
+  {const D=t.type==='quant'&&(t.bias||t.sub==='sero'||t.sub==='mol')?sigData(t,res,out):null;if(D&&D.L.length)h+=`<h3>Sigma & quy trình QC (lô hiện tại, tích lũy · Bias: ${BSRC[D.B.src]})</h3><div class="scroll"><table><tr><th>Mức</th><th>n</th><th>Mean QC</th><th>SD</th>${D.pct?'<th>CV%</th>':''}<th>|Bias|</th><th>TAE</th><th>Sigma</th><th>Gợi ý</th></tr>${D.L.map(x=>`<tr><td>${esc(x.l.name)}</td><td>${x.n}</td><td>${fmt(x.m,d+1)}</td><td>${fmt(x.sd,d+1)}</td>${D.pct?`<td>${fmt(x.cv,2)}</td>`:''}<td>${D.pct?fmt(Math.abs(x.biasP),2)+'%':fmt(Math.abs(x.bias),d+1)}</td><td>${fmt(x.tae,2)}</td><td>${fmt(x.sig,2)}</td><td>${x.sug&&!x.sug.low?x.sug.rules+' '+x.sug.nr:'–'}</td></tr>`).join('')}</table></div>`}
+  {const L=CAPA().filter(c=>c.testId===t.id&&((c.ts>=range.from&&c.ts<=range.to)||c.resultIds.some(id=>inR.some(r=>r.id===id))));if(L.length)h+=`<h3>Phiếu điều tra khắc phục (${L.length})</h3><div class="scroll"><table><tr><th>Ngày lập</th><th>Sự cố</th><th>Nguyên nhân</th><th>Hành động khắc phục</th><th>Trạng thái</th><th>Người duyệt</th></tr>${L.map(c=>`<tr><td>${fmtDT(c.ts)}</td><td>${esc(c.incident)}</td><td>${esc(c.plan?.[1]?.txt||'')}</td><td>${esc(c.plan?.[2]?.txt||'')}</td><td>${c.status==='closed'?'Đã đóng':'Đang mở'}</td><td>${esc(c.approver||'')}</td></tr>`).join('')}</table></div>`}
+  {const C=dpmoCalc(t,inR,out);if(C&&C.runs.length)h+=`<h3>DPMO (trong khoảng báo cáo)</h3>`+dpmoTable(C,t)}
+  {const A=alsData(t,res,out);if(A.length&&isFinite(t.cutoff))h+=`<h3>Sigma ALS (lô QC hiện tại, tích lũy)</h3><div class="scroll"><table><tr><th>Mức</th><th>n</th><th>Mean QC</th><th>SD</th><th>CO</th><th>ALS</th><th>Sigma ALS</th><th>Gợi ý</th></tr>${A.map(x=>`<tr><td>${esc(x.l.name)}</td><td>${x.n}</td><td>${fmt(x.m,d)}</td><td>${fmt(x.sd,d+1)}</td><td>${fmt(x.co,d)}</td><td>${fmt(x.als,d)}</td><td>${fmt(x.sig,2)}</td><td>${x.sug&&!x.sug.low?x.sug.rules+' '+x.sug.nr:'–'}</td></tr>`).join('')}</table></div>`}
   const bad=inR.filter(r=>out[r.id].flags.length);
   h+=`<h3>Vi phạm / cảnh báo và hành động khắc phục</h3>`+(bad.length?`<div class="scroll"><table><tr><th>Thời gian</th><th>Mức</th><th>Kết quả</th><th>Ghi nhận</th><th>Lý do chạy</th><th>Hành động khắc phục</th></tr>${bad.map(r=>`<tr><td>${fmtDT(r.ts)}</td><td>${esc(r.levelName)}</td><td>${t.type==='quant'?fmt(r.value,d)+' (z '+fmt(out[r.id].z,2)+')':esc(r.value)}</td><td>${esc(out[r.id].flags.join(', '))}</td><td>${esc(r.reason||'Thường quy')}</td><td>${esc(r.action||'')}</td></tr>`).join('')}</table></div>`:'<p class="muted">Không có.</p>');
   h+=eqaReport(t,range);
@@ -1941,9 +2330,9 @@ const ghUrl=c=>`https://api.github.com/repos/${c.repo}/contents/${c.path.split('
 /* ---- gộp dữ liệu 3 chiều theo từng mục (id): bản máy này, bản trên GitHub, mốc lần đồng bộ trước (lưu dạng mã băm) ---- */
 const H32=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
 const JH=x=>H32(JSON.stringify(x??null));
-const MSEC=[['tests'],['devices'],['results'],['events'],['log'],['eqa','programs'],['eqa','results'],['eqa','analytes']];
+const MSEC=[['tests'],['devices'],['results'],['events'],['log'],['capa'],['eqa','programs'],['eqa','results'],['eqa','analytes']];
 const gP=(o,p)=>p.reduce((a,k)=>a?.[k],o),sP=(o,p,v)=>{let a=o;p.slice(0,-1).forEach(k=>{a[k]??={};a=a[k]});a[p[p.length-1]]=v};
-const MSKIP=new Set(['updatedAt','version','devices','tests','results','events','log','eqa']),EQSKIP=new Set(['programs','results','analytes','_mig','_ver','_fixedShift']);
+const MSKIP=new Set(['updatedAt','version','devices','tests','results','events','log','capa','eqa']),EQSKIP=new Set(['programs','results','analytes','_mig','_ver','_fixedShift']);
 const objKeys=(L,R)=>[...new Set([...Object.keys(L||{}),...Object.keys(R||{})].filter(k=>!MSKIP.has(k)).map(k=>[k])),...new Set([...Object.keys(L?.eqa||{}),...Object.keys(R?.eqa||{})].filter(k=>!EQSKIP.has(k)))].map(k=>Array.isArray(k)?k:['eqa',k]);
 function baseOf(D){const b={};MSEC.forEach(p=>{const m={};(gP(D,p)||[]).forEach(x=>{if(x&&x.id!=null)m[x.id]=JH(x)});b[p.join('.')]=m});objKeys(D,D).forEach(p=>b[p.join('.')]=JH(gP(D,p)));return b}
 const setBase=D=>{try{LSX.setItem(LS+'.base',JSON.stringify(baseOf(D)))}catch(e){}};
@@ -1998,10 +2387,10 @@ async function bootSync(force){
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function csv(testId){
   const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const rows=[['Thiết bị','Xét nghiệm','Loại','Mức','Lô','Thời gian','Kết quả','Mean','SD','z / độ lệch bậc','Trạng thái','Quy tắc / ghi nhận','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục']];
+  const rows=[['Thiết bị','Xét nghiệm','Loại','Mức','Lô','Thời gian','Kết quả','Mean','SD','z / độ lệch bậc','Trạng thái','Quy tắc / ghi nhận','Lý do chạy QC','Người thực hiện','Ghi chú','Hành động khắc phục','Số mẫu BN']];
   S.tests.filter(t=>!testId||t.id===testId).forEach(t=>{
     const {res,out}=evalTest(t);
-    res.forEach(r=>{const o=out[r.id]||{flags:[],status:'ok'};rows.push([D(t.deviceId)?.name,t.name,typeName[t.type],r.levelName,r.lot,fmtDT(r.ts),r.value,r.mean??'',r.sd??'',t.type==='quant'?fmt(o.z,2):o.dev,{ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm'}[o.status],o.flags.join('; '),r.reason||'Thường quy',r.op,r.note,r.action])});
+    res.forEach(r=>{const o=out[r.id]||{flags:[],status:'ok'};rows.push([D(t.deviceId)?.name,t.name,typeName[t.type],r.levelName,r.lot,fmtDT(r.ts),r.value,r.mean??'',r.sd??'',t.type==='quant'?fmt(o.z,2):o.dev,{ok:'Đạt',warn:'Cảnh báo',fail:'Vi phạm'}[o.status],o.flags.join('; '),r.reason||'Thường quy',r.op,r.note,r.action,r.nu??''])});
   });
   dl('noi-kiem.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
@@ -2099,6 +2488,13 @@ document.addEventListener('click',async e=>{
   else if(a==='delTest'){const t=T(id);if(await ask(`Xóa xét nghiệm “${t.name}” và toàn bộ kết quả?\nKhông thể hoàn tác (trừ khi có bản sao lưu).`,{ok:'Xóa',danger:true})){S.results=S.results.filter(r=>r.testId!==id);EQ().analytes.forEach(a=>{if(a.testId===id)a.testId=null});S.events=S.events.filter(e=>e.testId!==id);S.log=(S.log||[]).filter(l=>l.testId!==id);S.tests=S.tests.filter(x=>x.id!==id);UI.testId=null;save();render()}}
   else if(a==='delRes'){const r=S.results.find(x=>x.id===id);if(r&&await ask('Xóa kết quả này? Thao tác được ghi vào nhật ký chỉnh sửa.',{ok:'Xóa',danger:true})){const t=T(r.testId);if(t)addLog(t,`Xóa KQ ${r.levelName} ${fmtDT(r.ts)}: ${r.value}`);S.results=S.results.filter(x=>x.id!==id);save();render()}}
   else if(a==='action')editAction(id);
+  else if(a==='labLim')labLimits(id);
+  else if(a==='biasCfg')biasCfg(id);
+  else if(a==='capa')capaEdit(id);
+  else if(a==='capaR')capaEdit(null,id);
+  else if(a==='capaPrint')capaPrint(id);
+  else if(a==='capaTpl')capaTplEdit();
+  else if(a==='lotChg')lotChange(id);
   else if(a==='newEvent')editEvent(id);
   else if(a==='delEvt'){if(await ask('Xóa sự kiện thiết bị này?',{ok:'Xóa',danger:true})){S.events=S.events.filter(e=>e.id!==id);save();render()}}
   else if(a==='advice'){const r=S.results.find(x=>x.id===id);showAdvice(b.dataset.flags?b.dataset.flags.split('||'):(r?evalTest(T(r.testId)).out[r.id].flags:[]))}
@@ -4089,7 +4485,7 @@ function quickEntry(deviceId){
   if(!tests.length){toast('Thiết bị chưa có xét nghiệm nào có mức QC');return}
   const op=LSX.getItem('iqc.op')||'';
   const rows=tests.map(t=>{const dd=t.dec??2,dr=defaultReason(t);
-    return `<tr class="qh"><td colspan="3"><span class="dot ${testStatus(t)}"></span> <b>${esc(t.name)}</b> <small class="muted">${esc(t.unit||typeName[t.type])}${dr!=='Thường quy'?' · gợi ý lý do: '+esc(dr):''}</small></td></tr>`+t.levels.map(l=>`<tr><td>${esc(l.name)}${l.lot?`<br><small class="muted">lô ${esc(l.lot)}</small>`:''}</td><td class="muted" style="font-size:13px;white-space:nowrap">${t.type==='quant'?fmt(l.mean,dd)+' ± '+fmt(l.sd,dd):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+')':'')}</td><td>${t.type==='quant'?`<input name="v_q_${t.id}_${l.id}" inputmode="decimal" autocomplete="off" data-m="${l.mean}" data-s="${l.sd}" aria-label="${esc(t.name+' '+l.name)}" placeholder="${esc(t.unit||'giá trị')}"><span class="live" id="lv_q_${t.id}_${l.id}"></span>`:`<select name="v_q_${t.id}_${l.id}" aria-label="${esc(t.name+' '+l.name)}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}</td></tr>`).join('')}).join('');
+    return `<tr class="qh"><td colspan="3"><span class="dot ${testStatus(t)}"></span> <b>${esc(t.name)}</b> <small class="muted">${esc(t.unit||typeName[t.type])}${dr!=='Thường quy'?' · gợi ý lý do: '+esc(dr):''}</small></td></tr>`+t.levels.map(l=>`<tr><td>${esc(l.name)}${l.lot?`<br><small class="muted">lô ${esc(l.lot)}</small>`:''}</td><td class="muted" style="font-size:13px;white-space:nowrap">${t.type==='quant'?(isAsym(l)?'< UCL '+fmt(l.nsxUcl,dd):fmt(l.mean,dd)+' ± '+fmt(l.sd,dd)+(isLog(t)?' log':'')):esc(l.expected)+(t.type==='semi'?' (±'+(l.tol||0)+')':'')}</td><td>${t.type==='quant'?`<input name="v_q_${t.id}_${l.id}" inputmode="decimal" autocomplete="off" data-m="${l.mean}" data-s="${l.sd}"${isLog(t)?' data-log="1"':''}${isAsym(l)?` data-ucl="${l.nsxUcl}" data-lcl="${l.nsxLcl}"`:''} aria-label="${esc(t.name+' '+l.name)}" placeholder="${esc((t.unit||'giá trị')+(isLog(t)?' (nồng độ)':''))}"><span class="live" id="lv_q_${t.id}_${l.id}"></span>`:`<select name="v_q_${t.id}_${l.id}" aria-label="${esc(t.name+' '+l.name)}"><option value="">— không chạy —</option>${t.scale.map(s=>`<option>${esc(s)}</option>`).join('')}</select>`}</td></tr>`).join('')}).join('');
   modal('Nhập nhanh QC · '+dev.name,`<form id="qeForm" class="qe" onsubmit="return false"><div class="row metarow"><label class="fld"><span>Ngày giờ chạy</span><input type="datetime-local" id="qedt" value="${nowLocal()}"></label><label class="fld"><span>Lý do chạy QC</span><select id="qer"><option value="">Theo gợi ý từng xét nghiệm</option>${REASONS.map(x=>`<option>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input id="qeop" value="${esc(op)}" autocomplete="off"></label></div>
   <p class="muted" style="font-size:12.5px;margin:10px 0 4px">Chỉ nhập các mức đã chạy, ô trống sẽ bỏ qua. Nhấn Enter để sang ô kế tiếp.</p>
   <div class="scroll"><table><tr><th>Mức</th><th>Mục tiêu</th><th>Kết quả</th></tr>${rows}</table></div></form>`,async()=>{
@@ -4098,8 +4494,8 @@ function quickEntry(deviceId){
     for(const t of tests){
       for(const l of t.levels){
         const el=document.querySelector(`[name="v_q_${t.id}_${l.id}"]`),raw=el?el.value:'';if(String(raw).trim()==='')continue;
-        let value=raw;if(t.type==='quant'){value=num(raw);if(isNaN(value))return merr(`${t.name} – ${l.name}: “${raw}” không phải số`);if(l.sd>0&&Math.abs((value-l.mean)/l.sd)>5)ext.push(`${t.name} – ${l.name}: ${value}`)}
-        all.push({t,r:{id:uid(),testId:t.id,levelId:l.id,levelName:l.name,run:dtv.slice(0,10),ts,value,lot:l.lot||'',mean:t.type==='quant'?l.mean:undefined,sd:t.type==='quant'?l.sd:undefined,expected:t.type!=='quant'?l.expected:undefined,tol:t.type!=='quant'?(l.tol||0):undefined,op:opv,reason:rs||defaultReason(t),note:'',action:''}});
+        let value=raw,rawv;if(t.type==='quant'){const iv=inVal(t,raw);if(iv.err)return merr(`${t.name} – ${l.name}: “${raw}” ${iv.err}`);value=iv.value;rawv=iv.raw;if(l.sd>0&&Math.abs((value-l.mean)/l.sd)>5)ext.push(`${t.name} – ${l.name}: ${raw}`)}
+        all.push({t,r:{id:uid(),testId:t.id,levelId:l.id,levelName:l.name,run:dtv.slice(0,10),ts,value,...(rawv!=null?{raw:rawv}:{}),...rsOf(t),...asymOf(l),lot:l.lot||'',mean:t.type==='quant'?l.mean:undefined,sd:t.type==='quant'?l.sd:undefined,expected:t.type!=='quant'?l.expected:undefined,tol:t.type!=='quant'?(l.tol||0):undefined,op:opv,reason:rs||defaultReason(t),note:'',action:''}});
       }
     }
     if(!all.length)return merr('Chưa nhập kết quả nào');

@@ -66,6 +66,9 @@ Vào phần mềm → **Dữ liệu** → **Thoát vai trò trên máy này** (N
 - **"HTTP 404":** sai tên repo dữ liệu, hoặc token không được cấp quyền cho repo đó.
 - **Có thông báo "Có phiên bản mới":** bấm **Cập nhật ngay**. Dữ liệu không bị ảnh hưởng.
 
+## Nội kiểm bộ xét nghiệm nhiễm (QCID) – từ v13
+Huyết thanh học, SHPT (log10), định tính có thang đo số (COI), giới hạn NSX → lab, đổi lô QC, DPMO, Sigma và nguồn Bias, phiếu điều tra khắc phục: xem [HUONG-DAN-QCID.md](HUONG-DAN-QCID.md).
+
 ## Hướng dẫn PDF theo vai trò
 Quản lý giữ 4 file PDF có hình minh họa (trong thư mục phiên bản trên máy, `huong-dan/`) và gửi riêng cho từng người cùng link thiết lập: quản lý, nhân viên nội kiểm, chỉ xem, dùng thử.
 

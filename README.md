@@ -8,6 +8,7 @@ Phần mềm theo dõi **nội kiểm** (Levey-Jennings, Westgard, Sigma) và **
 
 ## Tài liệu
 - [HUONG-DAN-SU-DUNG.md](HUONG-DAN-SU-DUNG.md): 4 vai trò (quản lý · nhân viên nội kiểm · chỉ xem · dùng thử), cài đặt, chia sẻ, sao lưu.
+- [HUONG-DAN-QCID.md](HUONG-DAN-QCID.md): nội kiểm bộ xét nghiệm nhiễm (huyết thanh học, SHPT, COI), giới hạn lab, đổi lô, DPMO, Sigma, phiếu điều tra khắc phục.
 - [HUONG-DAN-PHAT-HANH.md](HUONG-DAN-PHAT-HANH.md): cách phát hành và cập nhật phiên bản cho mọi người dùng.
 
 Dữ liệu thật của phòng xét nghiệm **không** nằm trong repo này. Dữ liệu được lưu trong một repo GitHub riêng tư, truy cập bằng token.
