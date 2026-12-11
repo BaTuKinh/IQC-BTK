@@ -189,6 +189,26 @@ body:has(dialog[open]) .dot.fail::after{animation:none;opacity:0}
 .rseg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .rseg .nr{flex:0 0 auto}.rseg .nr span{font-weight:500;color:var(--mute);white-space:nowrap}
 @media (max-width:640px){.lvl2{grid-template-columns:1fr}}
+/* v13.18: phần nhập nổi bật */
+.entry{background:var(--card);border:1.5px solid color-mix(in srgb,var(--accent) 38%,var(--line));box-shadow:0 2px 10px rgba(15,27,45,.06);padding:18px 18px 16px}
+.entry h3{font-size:16px;margin-bottom:14px}
+.lvl2 .ln{font-size:16.5px;color:var(--ink)}
+.lvl2 .lt{color:var(--ink2);font-size:13px}
+.lvl2 .lst{font-size:13px}
+.rseg{background:var(--soft);border-color:var(--line2);padding:5px;gap:6px}
+.rseg span{background:var(--card);border:1px solid var(--line2);box-shadow:0 1px 2px rgba(15,27,45,.06);color:var(--ink);font-size:15px;min-height:44px}
+.rseg span:hover{border-color:var(--accent);background:var(--accent-soft)}
+.rseg input:checked+span{border-color:transparent;box-shadow:none}
+.rseg label[data-st=ok] input:checked+span{background:var(--ok);color:#fff}
+.rseg label[data-st=warn] input:checked+span{background:var(--warn);color:#fff}
+.rseg label[data-st=fail] input:checked+span{background:var(--fail);color:#fff}
+.rseg .nr span{background:transparent;border-style:dashed;box-shadow:none;color:var(--mute);font-weight:500}
+.rseg .nr input:checked+span{background:var(--line);color:var(--ink2);border-style:solid}
+.lvl2 .ctl .live{font-size:13px}
+.lvl2 .ctl.q{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.lvl2 .ctl.q label.fld{flex:0 1 240px;min-width:150px}
+.lvl2 .ctl.q .live{flex:1 1 160px;font-size:14px}
+.entry .metarow>button{margin-left:auto}
 .live.ok{color:var(--ok)}.live.warn{color:var(--warn)}.live.fail{color:var(--fail)}
 .savebtn{min-height:42px;padding:9px 18px;flex:0 0 auto!important}
 
@@ -771,7 +791,7 @@ const nsxTxt=(l,d)=>l&&isFinite(l.nsxLcl)&&isFinite(l.nsxUcl)?`giới hạn NSX 
 function inVal(t,raw){const v=num(raw);if(isNaN(v))return{err:'không phải số'};if(isLog(t)){if(!(v>0))return{err:'nồng độ phải > 0 để tính log10'};return{value:Math.log10(v),raw:v}}return{value:v}}
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='13.17';
+const APP_VER='13.18';
 /* QCID-CALC:BEGIN — hàm tính thuần cho QC bộ xét nghiệm nhiễm (v13.0).
    Nguồn: [TR] Roche "Thực hành QC nâng cao cho bộ xét nghiệm nhiễm (QCID)" 08/2026; [XL] bài tập Thiết lập giới hạn và Sigma.
    Không dùng DOM, không đọc S. Test: tools/qcid-test.mjs (so với số liệu Excel). */
@@ -1374,6 +1394,8 @@ function sumHTML(t,res,out){
   }).join('');
   return `<div class="sum">${cards}</div>`;
 }
+function optSt(t,l,x){const dv=t.scale.indexOf(x)-t.scale.indexOf(l.expected),tol=l.tol||0;return Math.abs(dv)>tol?'fail':(tol>0&&Math.abs(dv)===tol?'warn':'ok')}
+function optLive(inp){const lb=inp.closest('label'),lv=inp.closest('.ctl')?.querySelector('.live');if(!lv)return;const st=lb.dataset.st;if(!inp.value){lv.className='live';lv.textContent='';return}lv.className='live '+st;lv.textContent=st==='ok'?'✓ Đúng mục tiêu':st==='warn'?'! Sát giới hạn':'✕ Không đạt mục tiêu: kiểm tra trước khi lưu'}
 function lastLine(t,l,res,out){
   const d=t.dec??2,q=t.type==='quant',pts=res.filter(r=>r.levelId===l.id&&out[r.id]),last=pts[pts.length-1];
   if(!last)return `<div class="lst muted">Chưa có kết quả</div>`;
@@ -1388,9 +1410,9 @@ function entryHTML(t,res,out){
   if(!res){const ev=evalTest(t);res=ev.res;out=ev.out}
   const tgt=l=>t.type==='quant'?(isAsym(l)?`Đạt khi ${fmt(l.nsxLcl,d)} ≤ KQ < UCL ${fmt(l.nsxUcl,d)}`:`Mean <b>${fmt(l.mean,d)}</b> · SD ${fmt(l.sd,d)}${isLog(t)?' (log)':''}`):`Mục tiêu <b>${esc(l.expected)}</b>${t.type==='semi'?' (±'+(l.tol||0)+' bậc)':''}`;
   const ctl=l=>t.type==='quant'?`<label class="fld" style="margin:0"><span class="sr">Kết quả ${esc(l.name)}</span><input name="v_${l.id}" inputmode="decimal" autocomplete="off" placeholder="${esc((t.unit||'giá trị')+(isLog(t)?' (nồng độ)':''))}" aria-label="Kết quả ${esc(l.name)}" data-m="${l.mean}" data-s="${l.sd}"${isLog(t)?' data-log="1"':''}${isAsym(l)?` data-ucl="${l.nsxUcl}" data-lcl="${l.nsxLcl}"`:''} aria-describedby="lv_${l.id}"></label><span class="live" id="lv_${l.id}" aria-live="polite"></span>`
-    :`<fieldset class="rseg"><legend class="sr">Kết quả ${esc(l.name)}</legend>${t.scale.map(x=>`<label><input type="radio" name="v_${l.id}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join('')}<label class="nr"><input type="radio" name="v_${l.id}" value="" checked><span>Không chạy</span></label></fieldset>`;
-  const f=t.levels.map(l=>`<div class="lvl2"><div><div class="ln">${esc(l.name)}${l.lot?` <small class="muted">· lô ${esc(l.lot)}</small>`:''}</div><div class="lt">${tgt(l)}</div>${lastLine(t,l,res,out)}</div><div class="ctl">${ctl(l)}</div></div>`).join('');
-  return `<form id="entryForm" class="entry" data-test="${t.id}" novalidate><h3>${I('edit')} Nhập kết quả QC <small class="muted" style="font-weight:500;margin-left:auto">${t.type==='quant'?'Gõ số: z và đánh giá hiện ngay':'Chọn kết quả từng mức, rồi Lưu'}</small></h3><div class="lvrow lvlist">${f}</div><div class="row metarow" style="margin-top:12px"><label class="fld"><span>Ngày giờ</span><input type="datetime-local" name="dt" value="${nowLocal()}" required></label><label class="fld"><span>Lý do chạy QC</span><select name="reason">${REASONS.map(x=>`<option ${x===dr?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input name="op" autocomplete="off" value="${esc(op)}"></label>${t.dpmo&&t.dpmo.on?`<label class="fld" style="flex:0 1 150px"><span>Số mẫu BN trong đợt</span><input name="nu" inputmode="numeric" autocomplete="off" placeholder="cho DPMO"></label>`:''}<label class="fld" style="flex:2 1 220px"><span>Ghi chú</span><input name="note" autocomplete="off"></label><button class="pri savebtn" type="submit">${I('check')} Lưu kết quả</button></div>${dr!=='Thường quy'?`<div class="muted" style="font-size:12.5px;margin-top:8px">Lý do chạy được gợi ý tự động: <b>${esc(dr)}</b></div>`:''}</form>`;
+    :`<fieldset class="rseg"><legend class="sr">Kết quả ${esc(l.name)}</legend>${t.scale.map(x=>`<label data-st="${optSt(t,l,x)}"><input type="radio" name="v_${l.id}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join('')}<label class="nr"><input type="radio" name="v_${l.id}" value="" checked><span>Không chạy</span></label></fieldset><span class="live" aria-live="polite"></span>`;
+  const f=t.levels.map(l=>`<div class="lvl2"><div><div class="ln">${esc(l.name)}${l.lot?` <small class="muted">· lô ${esc(l.lot)}</small>`:''}</div><div class="lt">${tgt(l)}</div>${lastLine(t,l,res,out)}</div><div class="ctl${t.type==='quant'?' q':''}">${ctl(l)}</div></div>`).join('');
+  return `<form id="entryForm" class="entry" data-test="${t.id}" novalidate><h3>${I('edit')} Nhập kết quả QC <small class="muted" style="font-weight:500;margin-left:auto">${t.type==='quant'?'Gõ số: z và đánh giá hiện ngay':'Chọn kết quả từng mức, rồi Lưu'}</small></h3><div class="lvrow lvlist">${f}</div><div class="row metarow" style="margin-top:12px"><label class="fld"><span>Ngày giờ</span><input type="datetime-local" name="dt" value="${nowLocal()}" required></label><label class="fld"><span>Lý do chạy QC</span><select name="reason">${REASONS.map(x=>`<option ${x===dr?'selected':''}>${x}</option>`).join('')}</select></label><label class="fld"><span>Người thực hiện</span><input name="op" autocomplete="off" value="${esc(op)}"></label>${t.dpmo&&t.dpmo.on?`<label class="fld" style="flex:0 1 150px"><span>Số mẫu BN trong đợt</span><input name="nu" inputmode="numeric" autocomplete="off" placeholder="cho DPMO"></label>`:''}<label class="fld" style="flex:2 1 160px"><span>Ghi chú</span><input name="note" autocomplete="off"></label><button class="pri savebtn" type="submit">${I('check')} Lưu kết quả</button></div>${dr!=='Thường quy'?`<div class="muted" style="font-size:12.5px;margin-top:8px">Lý do chạy được gợi ý tự động: <b>${esc(dr)}</b></div>`:''}</form>`;
 }
 function liveZ(inp){
   const o=$('#lv_'+inp.name.slice(2)),m=+inp.dataset.m,sd=+inp.dataset.s,lg=!!inp.dataset.log,v0=num(inp.value),v=lg?(v0>0?Math.log10(v0):NaN):v0;
@@ -2616,6 +2638,7 @@ document.addEventListener('input',e=>{
   if(el.id==='calQ'){UI.cal.q=el.value;clearTimeout(UI.calT);UI.calT=setTimeout(()=>{renderEqaCal();const n=$('#calQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)}
   else if(el.id==='sideQ'){UI.q=el.value;renderSide();const n=$('#sideQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)}
   else if(el.dataset&&el.dataset.m!==undefined&&el.closest('#entryForm,#qeForm'))liveZ(el);
+  else if(el.type==='radio'&&el.closest('.rseg'))optLive(el);
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){e.preventDefault();gSearch();return}
