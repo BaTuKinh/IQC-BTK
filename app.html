@@ -739,7 +739,7 @@ const nsxTxt=(l,d)=>l&&isFinite(l.nsxLcl)&&isFinite(l.nsxUcl)?`giới hạn NSX 
 function inVal(t,raw){const v=num(raw);if(isNaN(v))return{err:'không phải số'};if(isLog(t)){if(!(v>0))return{err:'nồng độ phải > 0 để tính log10'};return{value:Math.log10(v),raw:v}}return{value:v}}
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='13.13';
+const APP_VER='13.14';
 /* QCID-CALC:BEGIN — hàm tính thuần cho QC bộ xét nghiệm nhiễm (v13.0).
    Nguồn: [TR] Roche "Thực hành QC nâng cao cho bộ xét nghiệm nhiễm (QCID)" 08/2026; [XL] bài tập Thiết lập giới hạn và Sigma.
    Không dùng DOM, không đọc S. Test: tools/qcid-test.mjs (so với số liệu Excel). */
@@ -1196,7 +1196,7 @@ function renderOverview(){
     $('#main').innerHTML=`<div class="card empty"><div class="ei">${I('flask')}</div><h2>Bắt đầu theo dõi nội kiểm</h2><p>Thêm thiết bị đầu tiên, sau đó khai báo các xét nghiệm và mức nội kiểm (mean, SD, TEa…).<br>Hoặc nạp dữ liệu có sẵn trong mục <b>Dữ liệu / GitHub</b>.</p><p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="pri" data-act="newDevice">${I('plus')} Thêm thiết bị</button><button data-act="data">${I('db')} Nhập dữ liệu</button></p></div>`;return}
   const all=S.tests.map(t=>({t,st:testStatus(t),due:isDue(t)}));
   const c=k=>all.filter(x=>x.st===k).length,due=all.filter(x=>x.due).length;
-  let h=`<div class="ovwrap"><div class="ovhero"><div><div class="crumb">${I('cal')} Hôm nay ${fmtDMY(Date.now())}</div><h2>Tổng quan nội kiểm</h2></div><span class="spacer"></span><button data-act="report">${I('file')} Báo cáo</button></div>
+  let h=`<div class="ovwrap"><div class="ovhero"><div><div class="crumb">${I('cal')} Hôm nay ${fmtDMY(Date.now())}</div><h2>Tổng quan nội kiểm</h2></div><span class="spacer"></span>${DEMO?`<button data-act="demoQcid" title="Tạo 6 xét nghiệm ví dụ (VD1–VD4) minh họa các cập nhật theo CLSI C24-A3">${I('plus')} Nạp ví dụ QCID</button>`:''}<button data-act="report">${I('file')} Báo cáo</button></div>
   <div class="kpis"><div class="kpi"><div class="kn">${I('flask')} Xét nghiệm</div><div class="kv">${all.length}</div></div><div class="kpi ok"><div class="kn"><span class="dot ok"></span>Đạt</div><div class="kv">${c('ok')}</div></div><div class="kpi warn"><div class="kn"><span class="dot warn"></span>Cảnh báo</div><div class="kv">${c('warn')}</div></div><div class="kpi fail"><div class="kn"><span class="dot fail"></span>Vi phạm</div><div class="kv">${c('fail')}</div></div><div class="kpi kdue"><div class="kn">${I('clock')} Chưa chạy hôm nay</div><div class="kv">${due}</div></div></div>`;
   const att=all.filter(x=>x.st==='fail'||x.st==='warn').sort((a,b)=>(a.st==='fail'?0:1)-(b.st==='fail'?0:1));
   {const op=CAPA().filter(c=>c.status==='open'&&T(c.testId));if(op.length)h+=`<div class="ovdev">`+capaListHTML(op,`${I('file')} Phiếu điều tra khắc phục đang mở`)+`</div>`}
@@ -1856,6 +1856,44 @@ async function labLimits(id){
   $('#lln').oninput=()=>{const N=parseInt($('#lln').value);if(N>1)$('#llb').innerHTML=body(N)};
 }
 /* Đổi lô QC [Roche QCID 2026, slide 53–62; CLSI C24-Ed4]: ≥10 điểm/10 ngày lập Mean mới; SD_new = Mean_new × CV_old / 100; SD/CV gộp nhiều lô. */
+/* v13.14: chỉ chế độ demo – nạp 6 xét nghiệm ví dụ minh họa v13.9–v13.13 (CLSI C24-A3), số liệu Excel bài tập QCID (vi-du-qcid.json). Xem VI-DU-CAP-NHAT-C24.md */
+const VD_DEV='Ví dụ QCID (CLSI C24-A3)';
+async function demoQcid(){
+  if(!DEMO)return;
+  let F;try{const r=await fetch('vi-du-qcid.json',{cache:'no-store'});if(!r.ok)throw 0;F=await r.json()}catch(e){return toast('Không tải được dữ liệu ví dụ')}
+  if(S.devices.some(d=>d.name===VD_DEV)&&!await ask('Đã có các xét nghiệm ví dụ. Xóa và tạo lại từ đầu?',{ok:'Tạo lại'}))return;
+  undoMark();
+  const old=new Set(S.devices.filter(d=>d.name===VD_DEV).map(d=>d.id)),oldT=new Set(S.tests.filter(t=>old.has(t.deviceId)).map(t=>t.id));
+  S.devices=S.devices.filter(d=>!old.has(d.id));S.tests=S.tests.filter(t=>!oldT.has(t.id));S.results=S.results.filter(r=>!oldT.has(r.testId));S.events=S.events.filter(e=>!oldT.has(e.testId));
+  const dev={id:uid(),name:VD_DEV,model:'Ví dụ',serial:'',location:'Bài tập QCID'};S.devices.push(dev);
+  const day=i=>new Date(2026,3,1+i,9).getTime();
+  const add=o=>{const t={id:uid(),deviceId:dev.id,name:o.name,type:o.type||'quant',unit:o.unit||'',dec:o.dec??2,tea:o.tea||{kind:'pct',value:0},rules:{...defaultRules,...(o.rules||{})},levels:o.levels.map(l=>({id:uid(),lot:'',...l})),...(o.extra||{})};S.tests.push(t);return t};
+  const put=(t,l,raw,ts,x)=>{const b={id:uid(),testId:t.id,levelId:l.id,levelName:l.name,run:'',ts,lot:l.lot||'',op:'Ví dụ',reason:'Thường quy',note:'',action:'',...(x||{})};
+    if(t.type!=='quant'){S.results.push({...b,value:raw,expected:l.expected,tol:l.tol||0});return}
+    const iv=inVal(t,raw);S.results.push({...b,value:iv.value,...(iv.raw!=null?{raw:iv.raw}:{}),mean:l.mean,sd:l.sd,...rsOf(t)})};
+  // VD1 – DPMO (sheet 01)
+  {const t=add({name:'VD1 DPMO – Sigma Motorola',type:'qual',levels:[{name:'NC',expected:'Âm tính'},{name:'PC',expected:'Dương tính'}],extra:{scale:['Âm tính','Dương tính'],dpmo:{on:true,opp:1,by:'n',block:10}}});
+   delete t.unit;delete t.tea;delete t.rules;const [nc,pc]=t.levels;
+   F.dpmo.forEach(([a,b,u],i)=>{put(t,nc,a?'Âm tính':'Dương tính',day(i),{nu:u});put(t,pc,b?'Dương tính':'Âm tính',day(i),{nu:u})})}
+  // VD2a/b – SHPT (sheet 03)
+  const mol=(name,dayOf)=>{const t=add({name,unit:'IU/mL',tea:{kind:'abs',value:0.5},rules:SUBRULES.mol,extra:{sub:'mol',log10:true},
+      levels:['LPC','HPC'].map(k=>{const L=F.mol[k];return{name:k,nsxLcl:L.lcl,nsxUcl:L.ucl,mean:(L.lcl+L.ucl)/2,sd:(L.ucl-L.lcl)/6}})});
+    t.levels.forEach(l=>F.mol[l.name].v.forEach((v,i)=>put(t,l,v,dayOf(i))))};
+  mol('VD2a Giới hạn lab – đủ 20 ngày',day);
+  mol('VD2b Giới hạn lab – 2 lần/ngày',i=>day(Math.floor(i/2))+(i%2)*3600e3);
+  // VD2c – Sero Q2, khoảng NSX công bố giả định 80–90
+  {const Q=F.sero.Q2,t=add({name:'VD2c Giới hạn lab – Mean ngoài NSX',unit:'IU/mL',tea:{kind:'pct',value:30},rules:SUBRULES.sero,extra:{sub:'sero'},levels:[{name:'Q2',mean:Q.m,sd:Q.sd,nsxLcl:80,nsxUcl:90}]});
+   Q.v.forEach((v,i)=>put(t,t.levels[0],v,day(i)))}
+  // VD3 – Đổi lô: Q1 giữ lô OLD, Q2 sang lô NEW 12 ngày
+  {const t=add({name:'VD3 Đổi lô – tạm thời',unit:'IU/mL',tea:{kind:'pct',value:30},rules:SUBRULES.sero,extra:{sub:'sero'},levels:['Q1','Q2'].map(k=>({name:k,lot:'OLD',mean:F.sero[k].m,sd:F.sero[k].sd}))});
+   t.levels.forEach(l=>F.sero[l.name].v.forEach((v,i)=>put(t,l,v,day(i))));
+   const q2=t.levels[1];q2.lot='NEW';F.newLot.forEach((v,i)=>put(t,q2,v,new Date(2026,6,1+i,9).getTime()))}
+  // VD4 – Bias từ hồi quy EQA
+  {const Q=F.sero.Q1,t=add({name:'VD4 Bias EQA – commutability',unit:'IU/mL',tea:{kind:'pct',value:30},rules:SUBRULES.sero,extra:{sub:'sero'},levels:[{name:'Q1',mean:Q.m,sd:Q.sd}]});
+   Q.v.forEach((v,i)=>put(t,t.levels[0],v,day(i)));t.bias={src:'eqa',pairs:F.eqa.map(([x,y])=>({x,y}))}}
+  save();UI.testId=S.tests.find(t=>t.deviceId===dev.id).id;render();
+  toast('Đã nạp 6 xét nghiệm ví dụ ở thiết bị “'+VD_DEV+'”');
+}
 function lotChange(id){
   const t=T(id),d=Math.max(t.dec??2,isLog(t)?3:0),{res,out}=evalTest(t);
   /* v13.11 [CLSI C24-A3 §8.6.3]: lô mới lý tưởng ≥20 lần đo ở 20 ngày; ít hơn thì Mean/SD là giá trị tạm thời, tính lại khi đủ dữ liệu */
@@ -2479,6 +2517,7 @@ document.addEventListener('click',async e=>{
   else if(a==='data')dataDialog();
   else if(a==='xlsx')exportXlsx(id);
   else if(a==='report')reportDialog();
+  else if(a==='demoQcid')demoQcid();
   else if(a==='repPrint')window.print();
   else if(a==='repClose')$('#rep').classList.remove('on');
   else if(a==='dayPrev'||a==='dayNext'||a==='dayToday'){const td=ymd(Date.now());UI.from=a==='dayToday'?td:addDays(UI.from||td,a==='dayPrev'?-1:1);UI.to=UI.from;renderMain()}

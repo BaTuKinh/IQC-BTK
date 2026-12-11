@@ -1,6 +1,6 @@
 // Service worker (v2): ưu tiên bản mới từ mạng, mất mạng thì dùng bản đã lưu.
 // Không đụng tới api.github.com (khác nguồn) nên không ảnh hưởng đồng bộ dữ liệu.
-const CACHE = 'iqc-shell-v13-13';
+const CACHE = 'iqc-shell-v13-14';
 const SHELL = ['./', './index.html', './app.html', './demo.html','./lich.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './gioi-thieu.html', './tac-gia.jpg', './demo.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
