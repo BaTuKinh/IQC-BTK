@@ -813,7 +813,7 @@ const nsxTxt=(l,d)=>l&&isFinite(l.nsxLcl)&&isFinite(l.nsxUcl)?`giới hạn NSX 
 function inVal(t,raw){const v=num(raw);if(isNaN(v))return{err:'không phải số'};if(isLog(t)){if(!(v>0))return{err:'nồng độ phải > 0 để tính log10'};return{value:Math.log10(v),raw:v}}return{value:v}}
 const MOB=()=>!!(window.matchMedia&&matchMedia('(max-width:820px)').matches);
 const PALETTE=['#2f6fed','#d9731a','#1f9d6b','#8a4fd1','#0e9aa7','#c2417c'];
-const APP_VER='13.21';
+const APP_VER='13.22';
 /* QCID-CALC:BEGIN — hàm tính thuần cho QC bộ xét nghiệm nhiễm (v13.0).
    Nguồn: [TR] Roche "Thực hành QC nâng cao cho bộ xét nghiệm nhiễm (QCID)" 08/2026; [XL] bài tập Thiết lập giới hạn và Sigma.
    Không dùng DOM, không đọc S. Test: tools/qcid-test.mjs (so với số liệu Excel). */
@@ -3503,9 +3503,10 @@ function eqMailBuild(s,k,o={}){const R=schRound(s,k);if(!R)return null;const {in
   const mac=Pc.map(p=>{const L=inR.filter(r=>r.programId===p.id),ev=L.filter(r=>st(r)!=='none');return {p,n:L.length,ne:ev.length,nf:ev.filter(r=>st(r)==='fail').length,nw:ev.filter(r=>st(r)==='warn').length}});
   const okM=mac.filter(m=>!m.nf&&!m.nw&&m.ne),wM=mac.filter(m=>!m.nf&&m.nw),fM=mac.filter(m=>m.nf),xM=mac.filter(m=>!m.ne);
   const L1=[];
-  if(okM.length)L1.push({h:`${esc(okM.map(m=>mn(m.p)).join(' & '))}: <b>Đạt</b> (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`,t:`${okM.map(m=>mn(m.p)).join(' & ')}: Đạt (${okM.map(m=>m.ne+'/'+m.n).join(', ')} chất)`});
-  wM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b>Đạt</b> (${m.ne}/${m.n} chất), ${m.nw} ${tag('warn').replace('Cảnh báo','cảnh báo')}`,t:`${mn(m.p)}: Đạt (${m.ne}/${m.n} chất), ${m.nw} cảnh báo`}));
-  fM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b style="color:${RED}">Không đạt ${m.nf}/${m.ne} chất</b>${m.nw?`, ${m.nw} cảnh báo`:''}`,t:`${mn(m.p)}: KHÔNG ĐẠT ${m.nf}/${m.ne} chất${m.nw?`, ${m.nw} cảnh báo`:''}`}));
+  const xn=(k,m)=>`${k}/${m.n} xét nghiệm${m.ne<m.n?` (${m.n-m.ne} không đánh giá)`:''}`;
+  okM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b>Đạt</b> ${xn(m.ne,m)}`,t:`${mn(m.p)}: Đạt ${xn(m.ne,m)}`}));
+  wM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b>Đạt</b> ${xn(m.ne,m)}, trong đó ${m.nw} ${tag('warn').replace('Cảnh báo','cảnh báo')}`,t:`${mn(m.p)}: Đạt ${xn(m.ne,m)}, trong đó ${m.nw} cảnh báo`}));
+  fM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: <b style="color:${RED}">Không đạt ${xn(m.nf,m)}</b>${m.nw?`, ${m.nw} cảnh báo`:''}`,t:`${mn(m.p)}: KHÔNG ĐẠT ${xn(m.nf,m)}${m.nw?`, ${m.nw} cảnh báo`:''}`}));
   xM.forEach(m=>L1.push({h:`${esc(mn(m.p))}: không đánh giá`,t:`${mn(m.p)}: không đánh giá`}));
   const note=inR.filter(r=>['fail','warn'].includes(st(r))||(o.att&&st(r)==='ok'&&O(r).att)).sort((a,b)=>({fail:0,warn:1,ok:2}[st(a)]-{fail:0,warn:1,ok:2}[st(b)]));
   const N=note.map(r=>{const a=EA(r.aid),p=EP(r.programId),q=a.kind==='quant',x=O(r),sn=scN(p),c=st(r);
@@ -3532,14 +3533,14 @@ function eqMailBuild(s,k,o={}){const R=schRound(s,k);if(!R)return null;const {in
     ${hasH?`<tr><td style="${TH};background:#fff;font-weight:400">Ngày lễ</td>${due.map(e=>`<td style="${TD};text-align:center;color:${RED}">${esc(vnHolIn(e.d,e.e).replace(/ \(\d+\/\d+\)/g,''))}</td>`).join('')}</tr>`:''}</table>`:'';
   const head=`KQ ${prov} ${rn} – ${yr}, chương trình ${nm}${sel.date?` (ngày mẫu ${fmtDMY(sel.date)})`:''}`;
   const html=`<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:${INK}">${o.greet?`<p style="margin:0 0 8px">${esc(o.greet)}</p>`:''}<p style="margin:0 0 4px">${esc(head)}</p><ul style="margin:0 0 8px;padding-left:22px">${L1.map(l=>`<li>${l.h}</li>`).join('')}</ul>
-    <p style="margin:8px 0 2px"><b>Lưu ý thêm:</b>${N.length?'':' không có chất không đạt hay cảnh báo.'}</p>${N.length?`<ul style="margin:0 0 8px;padding-left:22px">${N.map(n=>`<li style="margin-bottom:4px">${n.h}</li>`).join('')}</ul>`:''}
+    ${N.length?`<p style="margin:8px 0 2px"><b>Lưu ý thêm:</b></p><ul style="margin:0 0 8px;padding-left:22px">${N.map(n=>`<li style="margin-bottom:4px">${n.h}</li>`).join('')}</ul>`:''}
     ${tbl}${calT}</div>`;
-  const text=[o.greet||'',head,...L1.map(l=>'- '+l.t),'','Lưu ý thêm:'+(N.length?'':' không có chất không đạt hay cảnh báo.'),...N.map(n=>n.t),...(due.length?['','Các đợt tiếp theo:',...due.map(e=>`- ${dLbl(e)}: ${e.e>e.d?`thực hiện ${fmtD(e.d)} – ${fmtD(e.e)}, `:''}hạn gửi ${dd(e.e)}/${new Date(e.e).getFullYear()}${vnHolIn(e.d,e.e)?` (có ngày lễ)`:''}`)]:[])].filter((x,i)=>x!==''||i>1).join('\n');
+  const text=[o.greet||'',head,...L1.map(l=>'- '+l.t),...(N.length?['','Lưu ý thêm:',...N.map(n=>n.t)]:[]),...(due.length?['','Các đợt tiếp theo:',...due.map(e=>`- ${dLbl(e)}: ${e.e>e.d?`thực hiện ${fmtD(e.d)} – ${fmtD(e.e)}, `:''}hạn gửi ${dd(e.e)}/${new Date(e.e).getFullYear()}${vnHolIn(e.d,e.e)?` (có ngày lễ)`:''}`)]:[])].filter((x,i)=>x!==''||i>1).join('\n');
   return {subj,html,text}}
 function eqMailDlg(skey){const s=findScheme(skey);if(!s)return;const k=UI.eqCmp;const st=UI.mailOpt??={tbl:true,cal:true,att:false,greet:''};
   modal('Tóm tắt đợt để gửi mail',`<label class="fld"><span>Tiêu đề</span><input id="mlS"></label>
   <label class="fld" style="margin-top:8px"><span>Lời chào (tuỳ chọn)</span><input id="mlG" placeholder="vd: Gửi chú Lộc, chị Tâm" value="${esc(st.greet)}"></label>
-  <div class="mlopt"><label class="chk"><input type="checkbox" id="mlT" ${st.tbl?'checked':''}> Kèm bảng kết quả của đợt</label><label class="chk"><input type="checkbox" id="mlC" ${st.cal?'checked':''}> Kèm lịch 5 đợt tiếp theo (từ Lịch ngoại kiểm)</label><label class="chk"><input type="checkbox" id="mlA" ${st.att?'checked':''}> Liệt kê cả chất "cần lưu ý" (đạt nhưng |SDI| &gt; 1)</label></div>
+  <div class="mlopt"><label class="chk"><input type="checkbox" id="mlT" ${st.tbl?'checked':''}> Kèm bảng kết quả của đợt</label><label class="chk"><input type="checkbox" id="mlC" ${st.cal?'checked':''}> Kèm lịch 5 đợt tiếp theo (từ Lịch ngoại kiểm)</label><label class="chk"><input type="checkbox" id="mlA" ${st.att?'checked':''}> Liệt kê cả xét nghiệm "cần lưu ý" (đạt nhưng |SDI| &gt; 1)</label></div>
   <div class="row" style="margin:0 0 10px;gap:8px;flex-wrap:wrap"><button class="pri" id="mlCp">${I('check')} Sao chép nội dung</button><button id="mlCs">Sao chép tiêu đề</button><button id="mlMt">${I('mail')} Mở ứng dụng mail</button></div>
   <div class="mlpv" id="mlP" contenteditable="true" spellcheck="false" aria-label="Nội dung mail, sửa được trước khi sao chép"></div>
   <p class="muted" style="font-size:12.5px;margin:6px 0 0">Có thể sửa trực tiếp trong khung trên. Bấm <b>Sao chép nội dung</b> rồi dán vào Gmail / Outlook (giữ chữ đậm, màu và bảng).</p>
