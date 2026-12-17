@@ -406,5 +406,15 @@ footer b{color:var(--ink2)}
  els.forEach(e=>io.observe(e))})();
 </script>
 <script>fetch('version.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{const e=document.getElementById('fver');if(e&&j.v)e.textContent='Phiên bản '+j.v}).catch(()=>{})</script>
+<script>/* v13.24: nút ← LabHub, chỉ hiện khi mở từ trang chủ LabHub (?from=labhub). Nhớ trong tab bằng sessionStorage. */
+(()=>{try{const K='iqc.labhub',q=new URLSearchParams(location.search);
+if(q.get('from')==='labhub'&&document.referrer){const r=new URL(document.referrer);
+// shortcut: chỉ nhận LabHub chạy trong mạng nội bộ (chặn link giả trỏ nút ra trang lạ); nếu LabHub lên mạng công khai thì thêm tên miền vào đây
+if(/^https?:$/.test(r.protocol)&&/^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/.test(r.hostname))sessionStorage.setItem(K,r.origin+'/trang-chu.html')}
+const u=sessionStorage.getItem(K),h=document.querySelector('header .brand');if(!u||!h)return;
+const a=document.createElement('a');a.href=u;a.textContent='← LabHub';a.title='Về trang chủ LabHub Khoa XN';
+a.style.cssText='flex:none;display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid currentColor;font-size:13px;font-weight:600;text-decoration:none;color:#0054A6;white-space:nowrap';
+h.before(a)}catch(e){}})();
+</script>
 </body>
 </html>

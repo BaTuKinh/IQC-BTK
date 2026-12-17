@@ -3,8 +3,8 @@
 ## Thư mục trên máy của bồ
 ```
 IQC-BTK/
-├── 261129-0909-v9.4-che-do-chia-se/   ← các phiên bản làm việc (giữ nguyên, không đưa lên GitHub)
-├── _SAOLUU/                           ← bản sao lưu .zip trước mỗi lần sửa
+├── 261217-1000-v13.24-nut-labhub/     ← bản làm việc mới nhất (chỉ 1 bản, không đưa lên GitHub)
+├── tai-lieu/  tests/  tools/          ← tài liệu, kiểm tra, script tạo bản mới
 ├── phat-hanh.sh                       ← script chép bản mới vào PHAT-HANH
 └── PHAT-HANH/                         ← ĐÚNG những file đưa lên repo phần mềm (GitHub Pages)
 ```
@@ -24,9 +24,9 @@ Thư mục **PHAT-HANH** chỉ gồm các file người dùng cần:
 | `demo.json` | Dữ liệu mẫu cho bản dùng thử |
 | `version.json` | Số phiên bản, để máy người dùng biết có bản mới |
 | `mau-nhap-noi-kiem.xlsx` | File Excel mẫu nhập nội kiểm |
-| `README.md`, `HUONG-DAN-SU-DUNG.md`, `HUONG-DAN-PHAT-HANH.md` | Tài liệu |
+| `README.md`, `HUONG-DAN-SU-DUNG.md`, `HUONG-DAN-QCID.md`, `HUONG-DAN-PHAT-HANH.md` | Tài liệu |
 
-**Không** có `data.json` (dữ liệu thật nằm ở repo riêng tư), các file `CAP-NHAT-*.md` hay thư mục `_SAOLUU`.
+**Không** có `data.json` (dữ liệu thật nằm ở repo riêng tư), các file `CAP-NHAT-*.md`. Bản cũ và sao lưu nằm ngoài dự án, ở `../_LUUTRU-IQC-BTK/`.
 
 ## Mỗi lần có phiên bản mới
 1. Tạo phiên bản mới như vẫn làm (thư mục `<ngày-giờ>-vX.Y-…`). Trong đó:
